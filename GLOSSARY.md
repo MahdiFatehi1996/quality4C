@@ -14,7 +14,7 @@ _Avoid_: branch, condition
 
 **Cyclomatic complexity**:
 One plus the number of decision points in a C function unit.
-_Avoid_: CC, McCabe number
+_Avoid_: McCabe number
 
 **Coverage**:
 The percentage of a function's executable lines that tests hit, read from an LCOV report.

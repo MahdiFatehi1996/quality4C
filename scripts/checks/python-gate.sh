@@ -39,17 +39,20 @@ if ! "$RUFF" check --config pyproject.toml "${FILES[@]}"; then
 fi
 
 echo "[python-gate] 3/3 mypy"
-# One run per project so same-named test modules (tests/test_cli.py exists
-# in several packages) keep unique module names. Scopes end in *.py: the
-# root tests/ directory also carries non-Python fixtures.
-for SCOPE in "crap4C/src/*.py crap4C/tests/*.py" "dry4C/src/*.py dry4C/tests/*.py" "mutate4C/src/*.py mutate4C/tests/*.py" "tests/*.py" "scripts/*.py"; do
-    mapfile -d '' SCOPE_FILES < <(git ls-files -z -- $SCOPE)
-    if [ ${#SCOPE_FILES[@]} -eq 0 ] ||
-        { [ ${#SCOPE_FILES[@]} -eq 1 ] && [ -z "${SCOPE_FILES[0]}" ]; }; then
+# One run per top-level directory: same-named test modules in different
+# packages keep unique module names within a run, every tracked Python
+# file is covered (root-level loose files get their own run), and the
+# root tests/ directory's non-Python fixtures are filtered out.
+for TOP in $(git ls-files '*.py' | cut -d/ -f1 | sort -u); do
+    SCOPE_FILES=()
+    while IFS= read -r -d '' FILE; do
+        [ "$FILE" = "${FILE%.py}" ] || SCOPE_FILES+=("$FILE")
+    done < <(git ls-files -z -- "$TOP")
+    if [ ${#SCOPE_FILES[@]} -eq 0 ]; then
         continue
     fi
     if ! "$MYPY" --config-file pyproject.toml "${SCOPE_FILES[@]}"; then
-        echo "[python-gate] type check failed in $SCOPE" >&2
+        echo "[python-gate] type check failed in $TOP" >&2
         FAIL=1
     fi
 done

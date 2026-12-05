@@ -145,6 +145,16 @@ def test_a_type_error_is_blocked(repo: Path) -> None:
     assert "error:" in output
 
 
+def test_a_root_level_type_error_is_blocked(repo: Path) -> None:
+    """A tracked Python file outside the package trees is still type-checked."""
+    (repo / "loose.py").write_text(TYPE_ERROR, encoding="utf-8", newline="\n")
+    git(repo, "add", "loose.py")
+    result = run_bash(repo, "scripts/hooks/pre-commit")
+    output = result.stdout + result.stderr
+    assert result.returncode != 0
+    assert "error:" in output
+
+
 def test_untracked_scratch_files_do_not_block(repo: Path) -> None:
     seed(repo, UNFORMATTED, tracked=False)
     seed(repo, CLEAN)

@@ -36,5 +36,11 @@ python_version = "3.11"
 # siblings (mutate4C tests import crap4c), so every src/ tree is on the path.
 mypy_path = ["crap4C/src", "dry4C/src", "mutate4C/src"]
 
+[[tool.mypy.overrides]]
+# tree_sitter_language_pack ships no type stubs; the gate checks our code,
+# not the parser bindings, so a fresh clone need not have it installed.
+module = ["tree_sitter_language_pack", "tree_sitter_language_pack.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

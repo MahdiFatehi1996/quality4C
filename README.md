@@ -32,6 +32,17 @@ From the root of the C project you are analyzing:
 
 Each tool skips test, generated, and build directories, and prints a report to stdout. mutate4C joins the CRAP snapshot for function names, namespaces, and spans, so run crap4C first when you want that alignment.
 
+## Hooks
+
+Every `git commit` runs the fast Python gate: `ruff format --check`, `ruff check`, and `mypy` over the Python packages and tests. Wire it up once after cloning:
+
+```bash
+pip install -e ".[dev]"
+bash scripts/install-hooks.sh
+```
+
+An unformatted file, a lint violation, or a type error blocks the commit with a message naming the cause; a clean tree commits in seconds.
+
 ## Layout
 
 ```text

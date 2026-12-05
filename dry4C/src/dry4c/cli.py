@@ -181,8 +181,7 @@ class GitStatusError(Exception):
 def _git(root: Path, *args: str) -> bytes:
     result = subprocess.run(
         ["git", "-C", os.fspath(root), *args],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         check=False,
     )
     if result.returncode != 0:

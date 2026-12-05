@@ -19,8 +19,7 @@ _LCOV_DA = re.compile(r"DA:(\d+),(\d+)")
 
 def normalize_path(path: str) -> str:
     text = unquote(path).replace("\\", "/")
-    if text.startswith("file:"):
-        text = text[5:]
+    text = text.removeprefix("file:")
     while text.startswith("./"):
         text = text[2:]
     while "//" in text:

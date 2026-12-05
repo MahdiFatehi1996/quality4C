@@ -119,13 +119,14 @@ int grade(int x) {
 
 def test_namespace_is_the_dotted_source_path():
     source = "void run(void) {}\n"
-    assert functions_in_file("c", source, "src/app/ui/page.c", "/proj")[0].namespace == "app.ui.page"
+    assert (
+        functions_in_file("c", source, "src/app/ui/page.c", "/proj")[0].namespace == "app.ui.page"
+    )
     assert functions_in_file("c", source, "page.c", "/proj")[0].namespace == "page"
     assert functions_in_file("c", source, "src\\app\\page.c", "/proj")[0].namespace == "app.page"
     assert functions_in_file("c", source, "./demo/box.c", None)[0].namespace == "demo.box"
     assert (
-        functions_in_file("c", source, "/proj/src/app/page.c", "/proj")[0].namespace
-        == "app.page"
+        functions_in_file("c", source, "/proj/src/app/page.c", "/proj")[0].namespace == "app.page"
     )
     assert functions_in_file("c", source, "app/page.h", "/proj/src")[0].namespace == "app.page"
 

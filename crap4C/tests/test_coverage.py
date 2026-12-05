@@ -10,15 +10,15 @@ from crap4c.model import Function
 
 
 def function(**kwargs):
-    defaults = dict(
-        name="choose",
-        namespace="demo.core",
-        complexity=2,
-        start_line=3,
-        end_line=5,
-        path="src/demo/core.c",
-        language="c",
-    )
+    defaults = {
+        "name": "choose",
+        "namespace": "demo.core",
+        "complexity": 2,
+        "start_line": 3,
+        "end_line": 5,
+        "path": "src/demo/core.c",
+        "language": "c",
+    }
     defaults.update(kwargs)
     return Function(**defaults)
 
@@ -29,14 +29,7 @@ def test_normalize_path_strips_url_and_dot_prefixes():
 
 
 def test_parse_lcov_reads_da_records():
-    parsed = parse_lcov(
-        "TN:\n"
-        "SF:src/demo/core.c\n"
-        "DA:3,1\n"
-        "DA:4,0\n"
-        "DA:9,3,checksum\n"
-        "end_of_record\n"
-    )
+    parsed = parse_lcov("TN:\nSF:src/demo/core.c\nDA:3,1\nDA:4,0\nDA:9,3,checksum\nend_of_record\n")
     assert parsed["src/demo/core.c"] == {3: (1, 1), 4: (0, 1), 9: (1, 1)}
 
 

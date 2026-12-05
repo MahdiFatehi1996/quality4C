@@ -1,9 +1,9 @@
 """Shared tree-sitter helpers."""
 
-from functools import lru_cache
+from functools import cache
 
 
-@lru_cache(maxsize=None)
+@cache
 def parser_for(language: str):
     from tree_sitter_language_pack import download, get_parser
 

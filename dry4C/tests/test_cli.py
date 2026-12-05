@@ -2,7 +2,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from dry4c.cli import (
     GitStatusError,
     _changed_files,
@@ -14,7 +13,6 @@ from dry4c.cli import (
     select_files,
 )
 from dry4c.discover import is_test_file, iter_source_files, language_of
-
 
 LEFT = (
     "int alpha(int *values, int count) {\n"
@@ -170,10 +168,7 @@ def test_edn_stdout(tmp_path, capsys):
 
 def test_edn_is_empty_when_no_candidates(tmp_path, capsys):
     write_source(tmp_path, "one.c", "int alpha(void) {\n    return 1;\n}\n")
-    assert (
-        run(["--root", str(tmp_path), "--edn", "--min-lines", "1", "--min-nodes", "1"])
-        == 0
-    )
+    assert run(["--root", str(tmp_path), "--edn", "--min-lines", "1", "--min-nodes", "1"]) == 0
     assert capsys.readouterr().out == "{:candidates []}\n"
 
 
@@ -426,14 +421,10 @@ def test_an_explicitly_named_test_directory_is_walked(tmp_path, capsys):
     write_source(tmp_path, "tests/left.c", LEFT)
     write_source(tmp_path, "tests/right.c", RIGHT)
     relative = [
-        path.relative_to(tmp_path).as_posix()
-        for path in iter_source_files([tmp_path / "tests"])
+        path.relative_to(tmp_path).as_posix() for path in iter_source_files([tmp_path / "tests"])
     ]
     assert sorted(relative) == ["tests/left.c", "tests/right.c"]
-    assert (
-        run(["--root", str(tmp_path), "--min-lines", "3", "--min-nodes", "1", "tests"])
-        == 0
-    )
+    assert run(["--root", str(tmp_path), "--min-lines", "3", "--min-nodes", "1", "tests"]) == 0
     assert "DUPLICATE score=1.00" in capsys.readouterr().out
 
 
@@ -459,9 +450,7 @@ def test_a_second_report_replaces_the_snapshot(tmp_path, capsys):
     args = ["--root", str(tmp_path), "--min-lines", "1", "--min-nodes", "1"]
     assert run(args) == 0
     assert run(args) == 0
-    assert (tmp_path / ".metrics" / "dry.edn").read_text(encoding="utf-8") == (
-        "{:candidates []}\n"
-    )
+    assert (tmp_path / ".metrics" / "dry.edn").read_text(encoding="utf-8") == ("{:candidates []}\n")
 
 
 def test_minimum_lines_filters_candidates(tmp_path, capsys):

@@ -79,11 +79,7 @@ def _walk(root: Path) -> list[Path]:
         return [root]
     found: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [
-            name
-            for name in dirnames
-            if not skipped_dir(name) and name not in TEST_DIRS
-        ]
+        dirnames[:] = [name for name in dirnames if not skipped_dir(name) and name not in TEST_DIRS]
         for name in filenames:
             path = Path(dirpath) / name
             if language_of(path) is None or is_test_file(path, root):

@@ -8,9 +8,7 @@ _READERS = {
 }
 
 
-def functions_in_file(
-    language: str, source: str, path: str, project_root: str
-) -> list[Function]:
+def functions_in_file(language: str, source: str, path: str, project_root: str) -> list[Function]:
     reader = _READERS.get(language)
     if reader is None:
         return []

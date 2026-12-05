@@ -49,7 +49,14 @@ _PREPROC_SKIP_FIELDS = ("condition", "name")
 
 class RawSite:
     def __init__(
-        self, line: int, start: int, end: int, original: str, mutant: str, category: str, anchor_line: int = 0
+        self,
+        line: int,
+        start: int,
+        end: int,
+        original: str,
+        mutant: str,
+        category: str,
+        anchor_line: int = 0,
     ):
         self.line = line
         # The line its statement starts on. LCOV marks only that line of a multi-line statement.
@@ -136,7 +143,7 @@ def _is_statement(node_type: str) -> bool:
         return True
     if node_type == "compound_statement":
         return False
-    return node_type.endswith("_statement") or node_type.endswith("_declaration")
+    return node_type.endswith(("_statement", "_declaration"))
 
 
 def _statement_line(node) -> int:
@@ -248,9 +255,7 @@ def _visit(node, data: bytes, found: list[RawSite]) -> None:
                 child = current.child_by_field_name(field)
                 if child is not None:
                     skipped.add(child.id)
-            stack.extend(
-                child for child in reversed(current.children) if child.id not in skipped
-            )
+            stack.extend(child for child in reversed(current.children) if child.id not in skipped)
             continue
         if current.child_count == 0:
             _visit_leaf(current, data, found)

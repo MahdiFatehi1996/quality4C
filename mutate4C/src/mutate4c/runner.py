@@ -38,7 +38,7 @@ def _kill_tree(process) -> None:
     open and `communicate()` would keep waiting.
     """
 
-    if os.name == "nt":
+    if sys.platform == "win32":
         try:
             subprocess.run(
                 ["taskkill", "/F", "/T", "/PID", str(process.pid)],

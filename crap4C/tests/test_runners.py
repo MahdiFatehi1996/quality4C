@@ -26,7 +26,7 @@ def test_run_shell_reports_a_failed_start(tmp_path, monkeypatch, capsys):
 def test_an_argument_vector_is_not_a_shell(tmp_path, monkeypatch):
     seen = []
 
-    def fake(command, cwd, shell=False):
+    def fake(command, cwd, shell=False, check=False):
         seen.append((command, shell))
 
         class Done:
@@ -110,9 +110,7 @@ def test_a_failed_gcovr_run_is_reported(tmp_path, monkeypatch, capsys):
 
 
 def test_no_c_files_skip_coverage(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "crap4c.runners.shutil.which", lambda _name: _fail_if_called()
-    )
+    monkeypatch.setattr("crap4c.runners.shutil.which", lambda _name: _fail_if_called())
     markdown = _write(tmp_path, "notes.md", "not source\n")
     assert _cover_c(tmp_path, [markdown]) == 0
 

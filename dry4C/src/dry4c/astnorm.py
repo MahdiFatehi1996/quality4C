@@ -9,6 +9,8 @@ when their locals, types, and literals differ.
 
 from __future__ import annotations
 
+from typing import Any
+
 from dry4c.shape import K
 from dry4c.treesitter import node_text
 
@@ -236,7 +238,8 @@ def _assemble_attr(node, head: bool, cache):
     if not named:
         return [K(node.type)]
     *objects, name = named
-    parts = [K(node.type)]
+    # Parts hold both leaf K nodes and nested name lists.
+    parts: list[Any] = [K(node.type)]
     for obj in objects:
         norm = cache[(id(obj), "norm", False)]
         if norm is not None:

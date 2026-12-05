@@ -2,7 +2,6 @@ import errno
 from pathlib import Path
 
 import pytest
-
 from mutate4c.workers import create_workers, delete_tree, new_run_dir, worker_count
 
 

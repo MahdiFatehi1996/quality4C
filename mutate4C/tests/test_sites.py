@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from mutate4c.functions import form_id, is_private, project_functions, sites_in_file
 from mutate4c.sites import apply_site, discover_raw
 
@@ -343,7 +342,10 @@ int g(int a, int b) {
     return sum;
 }
 """
-    anchors = {(site.line, site.anchor_line, site.original) for site in _sites(tmp_path, "src/lines.c", source)}
+    anchors = {
+        (site.line, site.anchor_line, site.original)
+        for site in _sites(tmp_path, "src/lines.c", source)
+    }
     assert (3, 2, "+") in anchors
     assert (8, 7, "+") in anchors
 

@@ -134,9 +134,7 @@ def form_id(name: str, private: bool) -> str:
 def mutation_id(
     file: str, namespace: str, form: str, start: int, end: int, original: str, mutant: str
 ) -> str:
-    return json.dumps(
-        [file, namespace, form, start, end, original, mutant], separators=(",", ":")
-    )
+    return json.dumps([file, namespace, form, start, end, original, mutant], separators=(",", ":"))
 
 
 def _mutation_field(mutation: str, index: int) -> str | None:
@@ -252,7 +250,9 @@ def form_digests(source: str, path: Path, root: Path) -> dict[tuple[str, str], s
     return digests
 
 
-def form_spans(source: str, path: Path, root: Path) -> dict[tuple[str, str], tuple[int, int, str, bool]]:
+def form_spans(
+    source: str, path: Path, root: Path
+) -> dict[tuple[str, str], tuple[int, int, str, bool]]:
     """`(namespace, form id)` -> start line, end line, name, private."""
 
     spans = {}

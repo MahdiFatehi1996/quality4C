@@ -42,8 +42,9 @@ def test_aggregates_killed_and_survived_across_namespace_snapshots():
 def test_form_totals_do_not_inflate_outcome_counts():
     # Each fixture also carries per-form killed/survived integer totals in its
     # :forms vector; only the :outcomes pairs count.
-    engine = next(survived for path, _, survived in mutation.aggregate(FIXTURES)
-                  if path.name == "engine.edn")
+    engine = next(
+        survived for path, _, survived in mutation.aggregate(FIXTURES) if path.name == "engine.edn"
+    )
     assert engine == 2
 
 

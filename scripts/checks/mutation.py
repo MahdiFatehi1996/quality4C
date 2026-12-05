@@ -56,8 +56,7 @@ def count_outcomes(path: Path) -> tuple[int, int]:
 def aggregate(directory: Path) -> list[tuple[Path, int, int]]:
     """Count (killed, survived) for every snapshot under the directory."""
 
-    return [(snapshot, *count_outcomes(snapshot))
-            for snapshot in sorted(directory.rglob("*.edn"))]
+    return [(snapshot, *count_outcomes(snapshot)) for snapshot in sorted(directory.rglob("*.edn"))]
 
 
 def gate(total_survived: int, max_survivors: int | None) -> int:
@@ -65,13 +64,17 @@ def gate(total_survived: int, max_survivors: int | None) -> int:
 
     if max_survivors is None:
         if total_survived:
-            print("mutation: no baseline given; pass --max-survivors with the "
-                  "committed value", file=sys.stderr)
+            print(
+                "mutation: no baseline given; pass --max-survivors with the committed value",
+                file=sys.stderr,
+            )
             return EXIT_BROKEN
         return EXIT_PASS
     if total_survived > max_survivors:
-        print(f"mutation: {total_survived} survivors exceed the ratchet "
-              f"of {max_survivors}", file=sys.stderr)
+        print(
+            f"mutation: {total_survived} survivors exceed the ratchet of {max_survivors}",
+            file=sys.stderr,
+        )
         return EXIT_FAILED
     return EXIT_PASS
 
@@ -79,19 +82,25 @@ def gate(total_survived: int, max_survivors: int | None) -> int:
 def _row(name: str, killed: int, survived: int) -> str:
     executed = killed + survived
     score = 100.0 * killed / executed if executed else 0.0
-    return (f"{name:45s} killed={killed:4d} "
-            f"survived={survived:3d} score={score:5.1f}%")
+    return f"{name:45s} killed={killed:4d} survived={survived:3d} score={score:5.1f}%"
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--metrics", default=".metrics/mutate",
-                        help="snapshot directory, relative to the repo root")
-    parser.add_argument("--max-survivors", type=int, default=None,
-                        help="fail when the survivors exceed this committed baseline")
-    parser.add_argument("--report-only", action="store_true",
-                        help="print the counts without gating")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--metrics", default=".metrics/mutate", help="snapshot directory, relative to the repo root"
+    )
+    parser.add_argument(
+        "--max-survivors",
+        type=int,
+        default=None,
+        help="fail when the survivors exceed this committed baseline",
+    )
+    parser.add_argument(
+        "--report-only", action="store_true", help="print the counts without gating"
+    )
     args = parser.parse_args(argv)
 
     directory = ROOT / args.metrics

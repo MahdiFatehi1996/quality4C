@@ -40,8 +40,9 @@ fi
 
 echo "[python-gate] 3/3 mypy"
 # One run per project so same-named test modules (tests/test_cli.py exists
-# in several packages) keep unique module names.
-for SCOPE in "crap4C/src crap4C/tests" "dry4C/src dry4C/tests" "mutate4C/src mutate4C/tests" "tests"; do
+# in several packages) keep unique module names. Scopes end in *.py: the
+# root tests/ directory also carries non-Python fixtures.
+for SCOPE in "crap4C/src/*.py crap4C/tests/*.py" "dry4C/src/*.py dry4C/tests/*.py" "mutate4C/src/*.py mutate4C/tests/*.py" "tests/*.py" "scripts/*.py"; do
     mapfile -d '' SCOPE_FILES < <(git ls-files -z -- $SCOPE)
     if [ ${#SCOPE_FILES[@]} -eq 0 ] ||
         { [ ${#SCOPE_FILES[@]} -eq 1 ] && [ -z "${SCOPE_FILES[0]}" ]; }; then

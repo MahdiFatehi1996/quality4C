@@ -1,6 +1,14 @@
 # quality4C
 
-C code quality tools that share one metrics snapshot.
+**Quality gates for C code, one metrics snapshot.**
+
+Three tools that share one metrics snapshot: CRAP scores, structural
+duplicates, and surviving mutants. They agree on the snapshot layout
+[uml-viewer](https://github.com/unclebob/uml-viewer) reads, so one run of each
+gives complexity-under-test, duplication, and mutation results on the same
+function keys.
+
+[Documentation](https://mahdifatehi1996.github.io/quality4C/)
 
 | Tool | Finds | Writes |
 | --- | --- | --- |
@@ -8,11 +16,30 @@ C code quality tools that share one metrics snapshot.
 | [dry4C](#dry4c) | Structurally duplicate functions, by normalized syntax-tree shape | `.metrics/dry.edn` |
 | [mutate4C](#mutate4c) | Surviving mutants: one operator or constant changed at a time, tests run against each | `.metrics/mutate/<namespace>.edn` |
 
-The three tools are entry points of one Python distribution. They agree on the snapshot layout [uml-viewer](https://github.com/unclebob/uml-viewer) reads, so one run of each gives CRAP, duplication, and mutation results on the same function keys.
+## Why quality4C
+
+Complexity alone is misleading: a trivial function no test ever touches
+scores better than a tangled one the tests fully cover. CRAP fixes that by
+joining cyclomatic complexity with coverage — complexity squared multiplied by
+the cube of the uncovered fraction.
+
+Coverage alone is misleading too: it rewards tests that touch code but assert
+nothing. Mutation testing changes one operator or constant at a time and runs
+your tests against each mutant. A surviving mutant is a change your tests
+would not notice.
+
+Duplication by text search misses a renamed copy and flags trivial repeats.
+Comparing normalized syntax trees keeps called functions, member names, and
+operators, and erases names and literals — a renamed copy still scores `1.0`.
+
+The three tools are entry points of one Python distribution. Each run writes
+into the same `.metrics/` snapshot, joined on function name, namespace, and
+spans, so the numbers can be read together — and uml-viewer paints them.
 
 ## Install
 
-Requires Python 3.11+. Install the distribution, or run a wrapper script and let the first run build a local `.venv`.
+Requires Python 3.11+. Install the distribution, or run a wrapper script and
+let the first run build a local `.venv`.
 
 ```bash
 pip install -e ".[dev]"
@@ -28,7 +55,9 @@ From the root of the C project you are analyzing:
 /path/to/quality4C/bin/mutate4c src
 ```
 
-Each tool skips test, generated, and build directories, and prints a report to stdout. mutate4C joins the CRAP snapshot for function names, namespaces, and spans, so run crap4C first when you want that alignment.
+Each tool skips test, generated, and build directories, and prints a report
+to stdout. mutate4C joins the CRAP snapshot for function names, namespaces,
+and spans, so run crap4C first when you want that alignment.
 
 ## crap4C
 
@@ -367,9 +396,16 @@ bash scripts/install-hooks.sh
 
 An unformatted file, a lint violation, or a type error blocks the commit with a message naming the cause; a clean tree commits in seconds.
 
+## Provenance
+
+crap4C adapts [unclebob/crapper](https://github.com/unclebob/crapper); the
+CRAP formula and snapshot shape come from [crap4clj](https://github.com/unclebob/crap4clj),
+[crap4java](https://github.com/unclebob/crap4java), and
+[crap4go](https://github.com/unclebob/crap4go). dry4C derives from
+[unclebob/dryer](https://github.com/unclebob/dryer); mutate4C from
+[unclebob/mutator](https://github.com/unclebob/mutator). All three are C-only;
+C++ is out of scope.
+
 ## License
 
-0BSD. See [LICENSE](LICENSE). The CRAP formula, architecture, and report
-format come from [unclebob/crapper](https://github.com/unclebob/crapper); the
-duplication tool derives from Uncle Bob's `dryer` and the mutation tool from
-his `mutator`.
+0BSD. See [LICENSE](LICENSE).

@@ -27,6 +27,12 @@ dev = [
     # git at exactly the commits scripts/checks/quality.sh was verified with.
     "crapper @ git+https://github.com/unclebob/crapper.git@fdd0c01387e4211c74b23c2cdd11c06d90883838",
     "dryer @ git+https://github.com/unclebob/dryer.git@ad371d460854b937039410d2c3889a4da94a753a",
+    # The mutation gate (scripts/checks/mutation-pr.sh) runs this in
+    # differential mode over a PR's changed functions, on the runners where
+    # mutator's symlink worker overlays work. mutator imports crapper at
+    # runtime but does not depend on it, so this pin alongside crapper's
+    # satisfies that import from the same venv.
+    "mutator @ git+https://github.com/unclebob/mutator.git@264dc965fa79b60942018143e7e323b517635a69",
 ]
 
 [build-system]

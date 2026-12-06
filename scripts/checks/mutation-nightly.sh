@@ -36,28 +36,15 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || { echo "[mutation-nightly] cannot enter repo root: $ROOT" >&2; exit 1; }
 . "$ROOT/scripts/hooks/env.sh"
+. "$ROOT/scripts/checks/common.sh"
 
 BASELINE="scripts/checks/mutation-baseline.txt"
-LCOV="target/coverage/python/lcov.info"
 AGGREGATOR="scripts/checks/mutation.py"
-# GitHub's ubuntu runners have four cores and every worker runs the whole
-# test suite, so cap the overlays at the core count.
-MAX_WORKERS=4
-TEST_COMMAND="python -m pytest -q -x -m 'not gate'"
 MODE=gate
 [ "${1:-}" = "--measure" ] && MODE=measure
 
-if [ -z "$PYTHON" ]; then
-    echo "[mutation-nightly] no Python found; run 'pip install -e \".[dev]\"' in the repo root" >&2
-    exit 1
-fi
 if [ -z "${MUTATOR:-}" ]; then
-    for module in coverage crapper mutator; do
-        if ! "$PYTHON" -c "import $module" >/dev/null 2>&1; then
-            echo "[mutation-nightly] '$module' is missing; run 'pip install -e \".[dev]\"' in the repo root" >&2
-            exit 1
-        fi
-    done
+    require_modules mutation-nightly coverage crapper mutator
 fi
 
 if [ "$MODE" = gate ] && [ ! -f "$BASELINE" ]; then
@@ -66,19 +53,9 @@ if [ "$MODE" = gate ] && [ ! -f "$BASELINE" ]; then
     exit 2
 fi
 
-echo "[mutation-nightly] 1/3 test suite under coverage"
-if ! "$PYTHON" -m coverage run --source=src -m pytest -q -x -m "not gate"; then
-    echo "[mutation-nightly] the test suite failed; the mutation run did not start" >&2
-    exit 1
-fi
+run_coverage_phases mutation-nightly "the mutation run did not start" -q -x -m "not gate"
 
-echo "[mutation-nightly] 2/3 LCOV report ($LCOV)"
-if ! "$PYTHON" -m coverage lcov -o "$LCOV" >/dev/null; then
-    echo "[mutation-nightly] coverage could not write $LCOV" >&2
-    exit 1
-fi
-
-echo "[mutation-nightly] 3/3 full mutation pass (--mutate-all)"
+echo "[mutation-nightly] full mutation pass (--mutate-all)"
 ARGS=(--mutate-all --use-existing-coverage --test-command "$TEST_COMMAND" --max-workers "$MAX_WORKERS")
 if [ -n "${MUTATOR:-}" ]; then
     # Test seam: run the stub instead of the pinned mutator, with the same

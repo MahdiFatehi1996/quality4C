@@ -32,40 +32,15 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || { echo "[mutation-pr] cannot enter repo root: $ROOT" >&2; exit 1; }
 . "$ROOT/scripts/hooks/env.sh"
+. "$ROOT/scripts/checks/common.sh"
 
-LCOV="target/coverage/python/lcov.info"
-# GitHub's ubuntu runners have four cores and every worker runs the whole
-# test suite, so cap the overlays at the core count.
-MAX_WORKERS=4
-# The PR's test command, run for the baseline and against every mutant:
-# skip the gate-marked end-to-end tests, exactly like the pre-push gate's
-# coverage run, and stop at the first failure to kill mutants cheaply.
-TEST_COMMAND="python -m pytest -q -x -m 'not gate'"
-
-if [ -z "$PYTHON" ]; then
-    echo "[mutation-pr] no Python found; run 'pip install -e \".[dev]\"' in the repo root" >&2
-    exit 1
-fi
 if [ -z "${MUTATOR:-}" ]; then
-    for module in mutator crapper; do
-        if ! "$PYTHON" -c "import $module" >/dev/null 2>&1; then
-            echo "[mutation-pr] '$module' is missing; run 'pip install -e \".[dev]\"' in the repo root" >&2
-            exit 1
-        fi
-    done
+    require_modules mutation-pr mutator crapper
 fi
 
-echo "[mutation-pr] 1/2 test suite under coverage ($LCOV)"
-if ! "$PYTHON" -m coverage run --source=src -m pytest -m "not gate"; then
-    echo "[mutation-pr] the test suite failed; mutation cannot judge the PR" >&2
-    exit 1
-fi
-if ! "$PYTHON" -m coverage lcov -o "$LCOV" >/dev/null; then
-    echo "[mutation-pr] coverage could not write $LCOV" >&2
-    exit 1
-fi
+run_coverage_phases mutation-pr "mutation cannot judge the PR" -m "not gate"
 
-echo "[mutation-pr] 2/2 mutator over the changed functions (--changed)"
+echo "[mutation-pr] mutator over the changed functions (--changed)"
 ARGS=(--changed --use-existing-coverage --test-command "$TEST_COMMAND" --max-workers "$MAX_WORKERS")
 if [ -n "${MUTATOR:-}" ]; then
     # Test seam: run the stub instead of the pinned mutator, with the same

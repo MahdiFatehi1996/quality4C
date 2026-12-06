@@ -104,4 +104,68 @@ def test_no_snapshots_fails_even_in_report_only_mode(capsys, tmp_path):
     assert "no snapshots" in err
     assert out == ""
 
+
+def test_baseline_file_is_read_correctly(capsys, tmp_path):
+    # scripts/checks/mutation-baseline.txt shape: '#'-comment lines plus one
+    # line holding just the committed survivor count.
+    baseline = tmp_path / "mutation-baseline.txt"
+    baseline.write_text(
         f"# Committed nightly ratchet. Only ever lowered by a maintainer.\n{TOTAL_SURVIVED}\n",
+        encoding="utf-8",
+    )
+
+    argv = ["--metrics", str(FIXTURES), "--baseline-file", str(baseline)]
+    at = run(argv, capsys)
+    baseline.write_text("2\n", encoding="utf-8")
+    above = run(argv, capsys)
+
+    assert at[0] == 0
+    assert above[0] != 0
+    assert "exceed the ratchet of 2" in above[2]
+
+
+def test_missing_baseline_file_fails_with_a_clear_message(capsys, tmp_path):
+    code, _, err = run(
+        ["--metrics", str(FIXTURES), "--baseline-file", str(tmp_path / "absent.txt")],
+        capsys,
+    )
+
+    assert code == mutation.EXIT_BROKEN
+    assert "absent.txt" in err and "baseline" in err
+
+
+def test_baseline_file_without_a_count_fails_with_a_clear_message(capsys, tmp_path):
+    # The header-only file the repo commits before the first measurement.
+    baseline = tmp_path / "mutation-baseline.txt"
+    baseline.write_text(
+        "# The first nightly run with measure_only fills in the count.\n\n",
+        encoding="utf-8",
+    )
+
+    code, _, err = run(["--metrics", str(FIXTURES), "--baseline-file", str(baseline)], capsys)
+
+    assert code == mutation.EXIT_BROKEN
+    assert "mutation-baseline.txt" in err and "baseline" in err
+
+
+def test_baseline_file_rejects_a_malformed_count(capsys, tmp_path):
+    baseline = tmp_path / "mutation-baseline.txt"
+    baseline.write_text("not a number\n", encoding="utf-8")
+
+    code, _, err = run(["--metrics", str(FIXTURES), "--baseline-file", str(baseline)], capsys)
+
+    assert code == mutation.EXIT_BROKEN
+    assert "mutation-baseline.txt" in err and "baseline" in err
+
+
+def test_baseline_file_and_max_survivors_conflict(capsys, tmp_path):
+    baseline = tmp_path / "mutation-baseline.txt"
+    baseline.write_text(f"{TOTAL_SURVIVED}\n", encoding="utf-8")
+
+    code, _, err = run(
+        ["--metrics", str(FIXTURES), "--baseline-file", str(baseline), "--max-survivors", "1"],
+        capsys,
+    )
+
+    assert code == mutation.EXIT_BROKEN
+    assert "--max-survivors" in err and "--baseline-file" in err

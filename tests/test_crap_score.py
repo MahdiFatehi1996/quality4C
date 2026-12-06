@@ -5,15 +5,15 @@ from crap4c.report import format_report
 
 
 def entry(**kwargs):
-    defaults = dict(
-        name="score",
-        namespace="demo.core",
-        complexity=1,
-        coverage=100.0,
-        crap=1.0,
-        path="src/demo/core.c",
-        language="c",
-    )
+    defaults = {
+        "name": "score",
+        "namespace": "demo.core",
+        "complexity": 1,
+        "coverage": 100.0,
+        "crap": 1.0,
+        "path": "src/demo/core.c",
+        "language": "c",
+    }
     defaults.update(kwargs)
     return Entry(**defaults)
 

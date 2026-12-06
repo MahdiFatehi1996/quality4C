@@ -6,6 +6,7 @@ are checked here rather than duplicating the engine and CLI scenarios.
 
 import hashlib
 import subprocess
+from typing import Any
 
 import pytest
 
@@ -57,19 +58,19 @@ def _form(namespace, name, file_name, digest_text, killed=1, private=False, line
 
 
 def _site(**overrides) -> Site:
-    values = dict(
-        file="src/demo.c",
-        namespace="demo",
-        form_id="defn/place",
-        name="place",
-        line=2,
-        start=0,
-        end=1,
-        original=">",
-        mutant=">=",
-        category="comparison",
-        mutation_id="m",
-    )
+    values: dict[str, Any] = {
+        "file": "src/demo.c",
+        "namespace": "demo",
+        "form_id": "defn/place",
+        "name": "place",
+        "line": 2,
+        "start": 0,
+        "end": 1,
+        "original": ">",
+        "mutant": ">=",
+        "category": "comparison",
+        "mutation_id": "m",
+    }
     values.update(overrides)
     return Site(**values)
 
@@ -97,12 +98,16 @@ def test_report_text_states_the_score_the_total_and_coverage():
     assert total.split() == ["Total", "1", "1", "0", "2", "50.0%"]
 
     perfect = _form("demo", "place", "a.c", "d", killed=1)
-    perfect_total = next(line for line in format_results([perfect]).splitlines() if line.startswith("Total"))
+    perfect_total = next(
+        line for line in format_results([perfect]).splitlines() if line.startswith("Total")
+    )
     assert perfect_total.split()[-1] == "100.0%"
     idle = _form("demo", "place", "a.c", "d", killed=0)
     idle.sites = 2
     idle.uncovered = 2
-    idle_total = next(line for line in format_results([idle]).splitlines() if line.startswith("Total"))
+    idle_total = next(
+        line for line in format_results([idle]).splitlines() if line.startswith("Total")
+    )
     assert idle_total.split()[-1] == "n/a"
 
     covered = format_scan("src/demo.c", [_site()], set(), {"m": True})
@@ -152,7 +157,7 @@ def test_privacy_digests_owners_and_mutation_fields(tmp_path):
     path.parent.mkdir()
     hidden = "static int hide(void) {\n    return 1;\n}\n"
     path.write_text(hidden, encoding="utf-8")
-    assert list(form_spans(hidden, path, tmp_path).values())[0][3] is True
+    assert next(iter(form_spans(hidden, path, tmp_path).values()))[3] is True
 
     assert _mutation_field("not-json", 0) is None
     assert _mutation_field('"hello"', 0) is None
@@ -311,7 +316,9 @@ def test_a_mutation_warning_uses_the_requested_threshold(tmp_path, capsys):
 def test_scan_file_marks_uncovered_sites(tmp_path):
     path = tmp_path / "src" / "demo.c"
     path.parent.mkdir()
-    path.write_text("int add(int a, int b) {\n    return (a\n            + b);\n}\n", encoding="utf-8")
+    path.write_text(
+        "int add(int a, int b) {\n    return (a\n            + b);\n}\n", encoding="utf-8"
+    )
     scanned = scan_file(path, tmp_path, covered_lines={2}, ignore_coverage=False, lines=None)
     assert "uncovered" not in scanned
     assert "+ -> -" in scanned
@@ -353,7 +360,13 @@ def test_snapshots_keep_other_files_empty_directories_and_odd_records(tmp_path):
 
     odd = tmp_path / ".metrics" / "mutate" / "odd.edn"
     odd.write_text(
-        dumps({"namespace": "odd", "forms": [{"id": 1, "hash": "digest", "file": "a.c"}], "outcomes": {}})
+        dumps(
+            {
+                "namespace": "odd",
+                "forms": [{"id": 1, "hash": "digest", "file": "a.c"}],
+                "outcomes": {},
+            }
+        )
         + "\n",
         encoding="utf-8",
     )

@@ -1,5 +1,6 @@
 import os
 import threading
+from typing import Any
 
 from mutate4c.edn import loads
 from mutate4c.engine import (
@@ -42,21 +43,23 @@ class KillMutants:
     verbose = False
 
     def run(self, command, cwd, timeout):
-        return CommandResult(code=0 if timeout is None else 1, timed_out=False, seconds=0.01, output="")
+        return CommandResult(
+            code=0 if timeout is None else 1, timed_out=False, seconds=0.01, output=""
+        )
 
 
 def _mutate(path, tmp_path, runner, **overrides):
-    values = dict(
-        runner=runner,
-        covered_lines=None,
-        ignore_coverage=True,
-        mutate_all=True,
-        lines=None,
-        test_command="fake",
-        timeout_factor=10,
-        mutation_warning=50,
-        baselines={},
-    )
+    values: dict[str, Any] = {
+        "runner": runner,
+        "covered_lines": None,
+        "ignore_coverage": True,
+        "mutate_all": True,
+        "lines": None,
+        "test_command": "fake",
+        "timeout_factor": 10,
+        "mutation_warning": 50,
+        "baselines": {},
+    }
     values.update(overrides)
     return mutate_file(path, tmp_path, **values)
 
@@ -108,7 +111,9 @@ def test_a_site_inside_a_covered_multi_line_statement_is_run(tmp_path):
     # LCOV marks only the line a statement starts on.
     path = tmp_path / "src" / "demo.c"
     path.parent.mkdir()
-    path.write_text("int add(int a, int b) {\n    return (a\n            + b);\n}\n", encoding="utf-8")
+    path.write_text(
+        "int add(int a, int b) {\n    return (a\n            + b);\n}\n", encoding="utf-8"
+    )
     result = _mutate(path, tmp_path, KillMutants(), covered_lines={2}, ignore_coverage=False)
     assert result.forms[0].uncovered == 0
     assert result.forms[0].killed == 1
@@ -150,7 +155,9 @@ def test_a_mutation_run_leaves_the_project_tree_unchanged(tmp_path):
             if timeout is not None:
                 assert "mutation-workers" in cwd.as_posix()
                 assert (cwd / "src" / "demo.c").read_text(encoding="utf-8") != original
-            return CommandResult(code=0 if timeout is None else 1, timed_out=False, seconds=0.01, output="")
+            return CommandResult(
+                code=0 if timeout is None else 1, timed_out=False, seconds=0.01, output=""
+            )
 
     _mutate(path, tmp_path, Record(), max_workers=2)
     assert path.read_text(encoding="utf-8") == original
@@ -182,19 +189,19 @@ def test_a_dirty_file_is_put_back(tmp_path):
 
 
 def _site(**overrides) -> Site:
-    values = dict(
-        file="src/demo.c",
-        namespace="demo",
-        form_id="defn/place",
-        name="place",
-        line=2,
-        start=0,
-        end=1,
-        original=">",
-        mutant=">=",
-        category="comparison",
-        mutation_id="m",
-    )
+    values: dict[str, Any] = {
+        "file": "src/demo.c",
+        "namespace": "demo",
+        "form_id": "defn/place",
+        "name": "place",
+        "line": 2,
+        "start": 0,
+        "end": 1,
+        "original": ">",
+        "mutant": ">=",
+        "category": "comparison",
+        "mutation_id": "m",
+    }
     values.update(overrides)
     return Site(**values)
 
@@ -221,7 +228,9 @@ def test_forms_are_ordered_by_span_and_count_uncovered_and_carried_sites(tmp_pat
     place_span = {("demo", "defn/place"): (1, 3, "place", False)}
     monkeypatch.setattr("mutate4c.engine.form_spans", lambda *args: place_span)
     monkeypatch.setattr("mutate4c.engine.form_digests", lambda *args: {("demo", "defn/place"): "d"})
-    counted = _forms("x", path, tmp_path, "src/demo.c", [owned], {"m": True}, {"m": "survived"}, {2})
+    counted = _forms(
+        "x", path, tmp_path, "src/demo.c", [owned], {"m": True}, {"m": "survived"}, {2}
+    )
     assert counted[0].survived == 1
     assert counted[0].killed == 0
     missing = _forms("x", path, tmp_path, "src/demo.c", [owned], {"m": True}, {}, None)
@@ -270,7 +279,9 @@ def test_the_timeout_is_the_factor_times_the_baseline_with_a_two_second_floor(tm
         def run(self, command, cwd, timeout):
             with self._lock:
                 self.timeouts.append(timeout)
-            return CommandResult(code=0 if timeout is None else 1, timed_out=False, seconds=self.seconds, output="")
+            return CommandResult(
+                code=0 if timeout is None else 1, timed_out=False, seconds=self.seconds, output=""
+            )
 
     slow = Clock(seconds=30)
     _mutate(path, tmp_path, slow)
@@ -296,7 +307,9 @@ def test_a_missing_backup_is_not_an_error(tmp_path):
                 for backup in (cwd / "target" / "mutator-backup").rglob("*"):
                     if backup.is_file():
                         backup.unlink()
-            return CommandResult(code=0 if timeout is None else 1, timed_out=False, seconds=0.01, output="")
+            return CommandResult(
+                code=0 if timeout is None else 1, timed_out=False, seconds=0.01, output=""
+            )
 
     _mutate(original, tmp_path, Drop())
     assert original.read_text(encoding="utf-8") == SOURCE

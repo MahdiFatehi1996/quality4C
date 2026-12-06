@@ -38,9 +38,9 @@ def run_shell(command: str | list[str], cwd: Path) -> int:
     _warn(f"+ ({cwd}) {_show(command)}")
     try:
         if isinstance(command, str):
-            completed = subprocess.run(command, cwd=cwd, shell=True)
+            completed = subprocess.run(command, cwd=cwd, shell=True, check=False)
         else:
-            completed = subprocess.run(list(command), cwd=cwd)
+            completed = subprocess.run(list(command), cwd=cwd, check=False)
     except OSError as exc:
         _warn(f"Coverage command failed to start: {exc}")
         return 127
@@ -80,9 +80,6 @@ def run_coverage(root: Path, files: list[Path], command: str | None) -> int:
     if command:
         code = run_shell(command, root)
         if code != 0:
-            _warn(
-                f"Coverage command exited {code}. "
-                "Reports already on disk will not be read."
-            )
+            _warn(f"Coverage command exited {code}. Reports already on disk will not be read.")
         return code
     return _cover_c(root, files)

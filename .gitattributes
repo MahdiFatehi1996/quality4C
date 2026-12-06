@@ -1,0 +1,3 @@
+# Text is stored as LF and checked out as LF, so the shell hook scripts run
+# the same bytes everywhere; a CRLF-writing editor cannot dirty every file.
+* text=auto eol=lf

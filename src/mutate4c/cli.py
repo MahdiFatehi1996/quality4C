@@ -7,6 +7,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from mutate4c.coverage import covered_lines
 from mutate4c.crapper_link import ensure_crapper
@@ -45,7 +46,9 @@ def _skipped_directory_text() -> str:
     }
     try:
         crapper = ensure_crapper()
-        names = set(crapper.discover.SKIP_DIRS) | set(crapper.discover.TEST_DIRS) | {"cmake-build-*"}
+        names = (
+            set(crapper.discover.SKIP_DIRS) | set(crapper.discover.TEST_DIRS) | {"cmake-build-*"}
+        )
     except ImportError:
         pass
     ordered = sorted(names)
@@ -305,8 +308,7 @@ class GitStatusError(Exception):
 def _git(root: Path, *args: str) -> bytes:
     result = subprocess.run(
         ["git", "-C", os.fspath(root), *args],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         check=False,
     )
     if result.returncode != 0:
@@ -399,7 +401,9 @@ def _choose_files(options: Options, root: Path, existing: list[Path], crapper) -
     if options.changed:
         return _changed_sources(root, crapper)
     if options.source_roots:
-        return crapper.discover.iter_source_files([(root / path).resolve() for path in options.source_roots])
+        return crapper.discover.iter_source_files(
+            [(root / path).resolve() for path in options.source_roots]
+        )
     if existing:
         return _explicit_sources(existing, crapper)
     return crapper.discover.iter_source_files([root])
@@ -428,7 +432,9 @@ def select_files(options: Options) -> list[Path]:
     root = options.project_root.resolve()
     existing, filters = _positionals(root, options.positionals)
     files = _choose_files(options, root, existing, crapper)
-    return sorted(set(_inside_root(_matching(files, filters), root)), key=lambda item: item.as_posix())
+    return sorted(
+        set(_inside_root(_matching(files, filters), root)), key=lambda item: item.as_posix()
+    )
 
 
 def _prepare_coverage(options: Options, root: Path, files: list[Path]) -> int:
@@ -526,7 +532,7 @@ def _finish(baseline_failed: bool, survived: bool) -> int:
 def _mutate_files(options: Options, root: Path, files: list[Path]) -> int:
     runner = CommandRunner(verbose=options.verbose)
     baselines: dict[tuple[tuple[str, ...], str], tuple[bool, float, str]] = {}
-    forms = []
+    forms: list[Any] = []
     written: list[str] = []
     baseline_failed = False
     survived = False
@@ -552,8 +558,8 @@ def _mutate_files(options: Options, root: Path, files: list[Path]) -> int:
             survived = True
     if forms:
         print(format_results(forms), end="")
-    for path in written:
-        print(f"Wrote {path}", file=sys.stderr)
+    for name in written:
+        print(f"Wrote {name}", file=sys.stderr)
     return _finish(baseline_failed, survived)
 
 

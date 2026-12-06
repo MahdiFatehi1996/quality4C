@@ -1,11 +1,7 @@
 import subprocess
 import sys
 
-import pytest
-
 from mutate4c.cli import (
-    GitStatusError,
-    _changed_files,
     _is_source,
     _prepare_coverage,
     parse_args,
@@ -163,7 +159,12 @@ def test_a_full_run_kills_and_survives_then_restores_the_source(tmp_path, capsys
     captured = capsys.readouterr()
     assert code == 3
     site_lines = _site_lines(captured.out)
-    assert [line.split()[0] for line in site_lines] == ["SURVIVED", "SURVIVED", "KILLED", "SURVIVED"]
+    assert [line.split()[0] for line in site_lines] == [
+        "SURVIVED",
+        "SURVIVED",
+        "KILLED",
+        "SURVIVED",
+    ]
     assert [line.split()[1] for line in site_lines] == [
         "src/demo.c:2",
         "src/demo.c:2",

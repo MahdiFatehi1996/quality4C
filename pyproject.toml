@@ -17,7 +17,12 @@ dry4c = "dry4c.cli:main"
 mutate4c = "mutate4c.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "coverage>=7.6",
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -25,6 +30,20 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = ["src"]
+
+[[tool.mypy.overrides]]
+# tree_sitter_language_pack ships no type stubs; the gate checks our code,
+# not the parser bindings, so a fresh clone need not have it installed.
+module = ["tree_sitter_language_pack", "tree_sitter_language_pack.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

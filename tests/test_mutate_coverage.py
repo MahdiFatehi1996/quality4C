@@ -66,8 +66,7 @@ def test_lcov_does_not_let_a_shorter_path_steal_hits(tmp_path):
     _lcov(
         tmp_path,
         "target/coverage/c/lcov.info",
-        "SF:b/app.c\nDA:2,1\nend_of_record\n"
-        "SF:a/b/app.c\nDA:1,1\nend_of_record\n",
+        "SF:b/app.c\nDA:2,1\nend_of_record\nSF:a/b/app.c\nDA:1,1\nend_of_record\n",
     )
     short = _source(tmp_path, "b/app.c")
     long = _source(tmp_path, "a/b/app.c")

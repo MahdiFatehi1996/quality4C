@@ -106,12 +106,7 @@ def test_half_coverage_matches_the_worked_example(tmp_path, capsys):
     _write(
         tmp_path,
         "src/demo/grade.c",
-        "int grade(int x) {\n"
-        "  if (x > 90 && x <= 100) {\n"
-        "    return 1;\n"
-        "  }\n"
-        "  return 0;\n"
-        "}\n",
+        "int grade(int x) {\n  if (x > 90 && x <= 100) {\n    return 1;\n  }\n  return 0;\n}\n",
     )
     lcov = tmp_path / "target" / "coverage" / "c" / "lcov.info"
     lcov.parent.mkdir(parents=True)
@@ -137,8 +132,7 @@ def test_a_function_absent_from_the_bundle_scores_zero(tmp_path, capsys):
     lcov = tmp_path / "target" / "coverage" / "c" / "lcov.info"
     lcov.parent.mkdir(parents=True)
     lcov.write_text(
-        "SF:src/covered.c\nDA:1,1\nend_of_record\n"
-        "SF:src/mixed.c\nDA:1,1\nend_of_record\n",
+        "SF:src/covered.c\nDA:1,1\nend_of_record\nSF:src/mixed.c\nDA:1,1\nend_of_record\n",
         encoding="utf-8",
     )
     assert run(["--root", str(tmp_path), "--use-existing-coverage"]) == 0

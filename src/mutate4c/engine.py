@@ -106,9 +106,7 @@ def _forms(
             status = outcomes.get(site.mutation_id)
             if status == "killed":
                 killed += 1
-            elif status == "survived":
-                survived += 1
-            elif lines is None:
+            elif status == "survived" or lines is None:
                 survived += 1
         forms.append(
             FormResult(
@@ -184,7 +182,9 @@ def _baseline_failure(file_key: str, command: Command, tail: str) -> RunResult:
     message = f"Baseline failed for {file_key}: {display_command(command)}"
     if tail:
         message = f"{message}\n{tail}"
-    return RunResult(path=file_key, forms=[], written=[], baseline_failed=True, baseline_message=message)
+    return RunResult(
+        path=file_key, forms=[], written=[], baseline_failed=True, baseline_message=message
+    )
 
 
 def _apply_selected(
@@ -225,7 +225,9 @@ def _apply_selected(
     return None
 
 
-def _statuses(found: list[Site], covered: dict[str, bool], outcomes: dict[str, str]) -> dict[str, str]:
+def _statuses(
+    found: list[Site], covered: dict[str, bool], outcomes: dict[str, str]
+) -> dict[str, str]:
     statuses = {}
     for site in found:
         if not covered[site.mutation_id]:

@@ -84,14 +84,14 @@ def test_renamed_functions_match(tmp_path):
 def test_comments_strings_and_literals_normalize_away(tmp_path):
     body = (
         "int alpha(void) {\n"
-        "    char *name = \"left\";\n"
+        '    char *name = "left";\n'
         "    /* a comment */\n"
         "    return name[0] + 1;\n"
         "}\n"
     )
     other = (
         "int beta(void) {\n"
-        "    char *label = \"right\";\n"
+        '    char *label = "right";\n'
         "    // another comment\n"
         "    return label[1] + 2;\n"
         "}\n"
@@ -129,49 +129,25 @@ def test_a_different_operator_is_not_the_same_structure(tmp_path):
     write_source(
         tmp_path,
         "left.c",
-        "int alpha(int left, int right) {\n"
-        "    int total = left + right;\n"
-        "    return total;\n"
-        "}\n",
+        "int alpha(int left, int right) {\n    int total = left + right;\n    return total;\n}\n",
     )
     write_source(
         tmp_path,
         "right.c",
-        "int beta(int first, int second) {\n"
-        "    int sum = first - second;\n"
-        "    return sum;\n"
-        "}\n",
+        "int beta(int first, int second) {\n    int sum = first - second;\n    return sum;\n}\n",
     )
     assert duplicates(tmp_path, threshold=1.0, min_lines=1, min_nodes=1) == []
 
 
 def test_field_names_erase_but_called_member_names_stay():
     left = (
-        "int alpha(struct box *a) {\n"
-        "    int total = a->width + a->height;\n"
-        "    return total;\n"
-        "}\n"
+        "int alpha(struct box *a) {\n    int total = a->width + a->height;\n    return total;\n}\n"
     )
-    right = (
-        "int beta(struct panel *p) {\n"
-        "    int sum = p->depth + p->length;\n"
-        "    return sum;\n"
-        "}\n"
-    )
+    right = "int beta(struct panel *p) {\n    int sum = p->depth + p->length;\n    return sum;\n}\n"
     assert duplicates_for_source(left, right) == 1.0
 
-    called_left = (
-        "int alpha(struct box *a) {\n"
-        "    int total = a->width();\n"
-        "    return total;\n"
-        "}\n"
-    )
-    called_right = (
-        "int beta(struct panel *p) {\n"
-        "    int sum = p->depth();\n"
-        "    return sum;\n"
-        "}\n"
-    )
+    called_left = "int alpha(struct box *a) {\n    int total = a->width();\n    return total;\n}\n"
+    called_right = "int beta(struct panel *p) {\n    int sum = p->depth();\n    return sum;\n}\n"
     assert duplicates_for_source(called_left, called_right) < 1.0
 
 
@@ -182,34 +158,14 @@ def duplicates_for_source(left: str, right: str) -> float:
 
 
 def test_pointer_and_cast_shapes_are_structural():
-    left = (
-        "int alpha(int *values) {\n"
-        "    int total = (int)values[0];\n"
-        "    return total;\n"
-        "}\n"
-    )
-    right = (
-        "int beta(long *items) {\n"
-        "    int sum = (long)items[1];\n"
-        "    return sum;\n"
-        "}\n"
-    )
+    left = "int alpha(int *values) {\n    int total = (int)values[0];\n    return total;\n}\n"
+    right = "int beta(long *items) {\n    int sum = (long)items[1];\n    return sum;\n}\n"
     assert duplicates_for_source(left, right) == 1.0
 
 
 def test_a_pointer_access_differs_from_a_value_access():
-    left = (
-        "int alpha(struct box *a) {\n"
-        "    int total = a->width;\n"
-        "    return total;\n"
-        "}\n"
-    )
-    right = (
-        "int beta(struct box *p) {\n"
-        "    int sum = p.width;\n"
-        "    return sum;\n"
-        "}\n"
-    )
+    left = "int alpha(struct box *a) {\n    int total = a->width;\n    return total;\n}\n"
+    right = "int beta(struct box *p) {\n    int sum = p.width;\n    return sum;\n}\n"
     assert duplicates_for_source(left, right) < 1.0
 
 
@@ -303,12 +259,7 @@ def test_header_static_functions_are_compared(tmp_path):
 
 
 def test_a_macro_is_not_a_candidate():
-    source = (
-        "#define MAX(a, b) ((a) > (b) ? (a) : (b))\n"
-        "int alpha(void) {\n"
-        "    return 1;\n"
-        "}\n"
-    )
+    source = "#define MAX(a, b) ((a) > (b) ? (a) : (b))\nint alpha(void) {\n    return 1;\n}\n"
     assert spans("c", source, "macro.c") == [(2, 4)]
 
 
@@ -387,9 +338,7 @@ def test_the_higher_score_is_reported_first():
     ]
     found = find_duplicates(entries, 0.5)
     assert found[0].score == 1.0
-    assert [item.score for item in found] == sorted(
-        [item.score for item in found], reverse=True
-    )
+    assert [item.score for item in found] == sorted([item.score for item in found], reverse=True)
 
 
 def test_keep_uses_the_line_and_node_minimums():

@@ -98,9 +98,7 @@ def _name_node(node):
     return None
 
 
-def functions_in_source(
-    source: str, path: str, project_root: str | None = None
-) -> list[Function]:
+def functions_in_source(source: str, path: str, project_root: str | None = None) -> list[Function]:
     data, tree = parse(source, "c")
     namespace = source_namespace(path, project_root)
     found: list[Function] = []

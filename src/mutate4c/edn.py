@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 
 def _escape(value: str) -> str:
@@ -146,9 +147,9 @@ class _Reader:
             raise ValueError("unsupported EDN dispatch")
         return self._atom()
 
-    def _collection(self, closing: str, item):
+    def _collection(self, closing: str, item) -> list[Any]:
         self.index += 1
-        values = []
+        values: list[Any] = []
         while True:
             self._skip()
             if self._peek() == closing:
@@ -178,7 +179,9 @@ class _Reader:
                     raise ValueError("unterminated string escape")
                 escaped = self.text[self.index]
                 self.index += 1
-                chars.append({"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\"}.get(escaped, escaped))
+                chars.append(
+                    {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\"}.get(escaped, escaped)
+                )
                 continue
             chars.append(ch)
         raise ValueError("unterminated string")

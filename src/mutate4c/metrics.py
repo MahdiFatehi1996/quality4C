@@ -134,7 +134,9 @@ def _render_form(form: FormResult) -> dict:
     }
 
 
-def _render_snapshot(namespace: str, source: str, forms: list[dict], outcomes: dict[str, str]) -> str:
+def _render_snapshot(
+    namespace: str, source: str, forms: list[dict], outcomes: dict[str, str]
+) -> str:
     payload = {
         "version": 1,
         "tested-at": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -257,7 +259,9 @@ def _write_namespace(
         return None
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        _render_snapshot(namespace, _snapshot_source(fresh, kept_forms, file_key), rendered, merged),
+        _render_snapshot(
+            namespace, _snapshot_source(fresh, kept_forms, file_key), rendered, merged
+        ),
         encoding="utf-8",
     )
     return path

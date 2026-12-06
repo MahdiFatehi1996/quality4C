@@ -357,6 +357,16 @@ python3 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
+## Hooks
+
+Every `git commit` runs the fast Python gate: `ruff format --check`, `ruff check`, and `mypy` over the Python packages and tests. Wire it up once after cloning:
+
+```bash
+bash scripts/install-hooks.sh
+```
+
+An unformatted file, a lint violation, or a type error blocks the commit with a message naming the cause; a clean tree commits in seconds.
+
 ## License
 
 0BSD. See [LICENSE](LICENSE). The CRAP formula, architecture, and report

@@ -1,14 +1,20 @@
 [project]
 name = "quality4c"
 version = "0.1.0"
-description = "C code quality tools that share one metrics snapshot."
+description = "C code quality tools: CRAP scores, structural duplication, and mutation testing, in the snapshots uml-viewer reads."
 readme = "README.md"
 license = { file = "LICENSE" }
 classifiers = ["License :: OSI Approved :: Zero-Clause BSD (0BSD)"]
 requires-python = ">=3.11"
-# The suite ships as three independent packages (crap4C/, dry4C/, mutate4C/).
-# This root project exists for the shared development environment only.
-dependencies = []
+dependencies = [
+    "tree-sitter>=0.24",
+    "tree-sitter-language-pack>=0.7",
+]
+
+[project.scripts]
+crap4c = "crap4c.cli:main"
+dry4c = "dry4c.cli:main"
+mutate4c = "mutate4c.cli:main"
 
 [project.optional-dependencies]
 dev = [
@@ -22,9 +28,8 @@ dev = [
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-# Meta-package: no code of its own, so the distribution has no modules.
-py-modules = []
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.ruff]
 line-length = 100
@@ -32,9 +37,7 @@ target-version = "py311"
 
 [tool.mypy]
 python_version = "3.11"
-# All three packages live under their own src/ tree; tests import the
-# siblings (mutate4C tests import crap4c), so every src/ tree is on the path.
-mypy_path = ["crap4C/src", "dry4C/src", "mutate4C/src"]
+mypy_path = ["src"]
 
 [[tool.mypy.overrides]]
 # tree_sitter_language_pack ships no type stubs; the gate checks our code,
@@ -44,3 +47,4 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]

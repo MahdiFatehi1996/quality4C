@@ -61,8 +61,10 @@ def run_bash_without_tools(repo: Path, tmp_path: Path) -> subprocess.CompletedPr
     """
     empty = tmp_path / "empty-bin"
     empty.mkdir()
+    bash = shutil.which("bash")
+    assert bash, "the test runner must have bash on its own PATH"
     return subprocess.run(
-        [shutil.which("bash"), "scripts/checks/python-gate.sh"],
+        [bash, "scripts/checks/python-gate.sh"],
         cwd=repo,
         env={**os.environ, "PATH": str(empty)},
         capture_output=True,

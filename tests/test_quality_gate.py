@@ -84,9 +84,7 @@ DUP_TEST = (
 FAILING_TEST = "def test_fails() -> None:\n    assert False\n"
 
 
-def run_bash(
-    repo: Path, script: str, **environment: str
-) -> subprocess.CompletedProcess[str]:
+def run_bash(repo: Path, script: str, **environment: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["bash", script],
         cwd=repo,

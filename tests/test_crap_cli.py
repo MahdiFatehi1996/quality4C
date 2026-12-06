@@ -41,7 +41,7 @@ class _Completed:
 def _git_status(root: Path, status: str):
     def fake(args, **_kwargs):
         if "rev-parse" in args:
-            return _Completed(0, f"{root.resolve()}\n".encode("utf-8"))
+            return _Completed(0, f"{root.resolve()}\n".encode())
         return _Completed(0, status.encode("utf-8"))
 
     return fake
@@ -265,8 +265,8 @@ def test_changed_files_follow_git_status(tmp_path, monkeypatch, capsys):
         seen["args"] = args
         seen.update(kwargs)
         if "rev-parse" in args:
-            return _Completed(0, f"{tmp_path.resolve()}\n".encode("utf-8"))
-        return _Completed(0, " M x\0?? sources/keep.c\0".encode("utf-8"))
+            return _Completed(0, f"{tmp_path.resolve()}\n".encode())
+        return _Completed(0, b" M x\0?? sources/keep.c\0")
 
     monkeypatch.setattr("quality4c.sources.subprocess.run", fake)
     found = _changed_files(tmp_path)
@@ -279,7 +279,7 @@ def test_changed_files_follow_git_status(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(
         "quality4c.sources.subprocess.run",
-        lambda *_a, **_k: _Completed(1, b"", "git failed".encode("utf-8")),
+        lambda *_a, **_k: _Completed(1, b"", b"git failed"),
     )
     with pytest.raises(GitStatusError, match="git failed") as failed:
         _changed_files(tmp_path)

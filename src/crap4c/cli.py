@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,8 +21,10 @@ from crap4c.report import format_report
 from crap4c.runners import run_coverage
 from quality4c.options import Spec, parse_arguments
 from quality4c.sources import (
+    GitStatusError,
     SourceRules,
     apply_filters,
+    changed_files,
     positionals,
     selected_files,
 )
@@ -143,67 +144,10 @@ def parse_args(argv: list[str] | None = None) -> Options:
     return parse_arguments(_SPEC, argv)
 
 
-class GitError(Exception):
-    """git could not describe the working tree. `code` is git's status."""
-
-    def __init__(self, code: int, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-
-
-def _git(root: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(root), *args],
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
-
-
-def _named_files(status: str, top: Path, limit: Path) -> list[Path]:
-    found: list[Path] = []
-    for entry in status.split("\0"):
-        if len(entry) < 4:
-            continue
-        path = (top / entry[3:]).resolve()
-        if path.is_file() and path.is_relative_to(limit):
-            found.append(path)
-    return found
-
-
-def _changed_files(root: Path) -> list[Path]:
-    """Added and modified files from git, including files in new directories.
-
-    Paths come from `git status -z`, which does not quote non-ASCII names.
-    They are resolved from the repository root, then limited to `root`, so
-    `--root` can be a subdirectory. Deleted files are left out.
-    """
-
-    top_result = _git(root, ["rev-parse", "--show-toplevel"])
-    if top_result.returncode != 0:
-        raise GitError(top_result.returncode, top_result.stderr.strip() or "git status failed")
-    status = _git(
-        root,
-        [
-            "status",
-            "--porcelain",
-            "-z",
-            "--no-renames",
-            "--untracked-files=all",
-            "--",
-            ".",
-        ],
-    )
-    if status.returncode != 0:
-        raise GitError(status.returncode, status.stderr.strip() or "git status failed")
-    return _named_files(status.stdout, Path(top_result.stdout.strip()), root.resolve())
-
-
 def _changed_source(root: Path) -> list[Path]:
     return [
         path
-        for path in _changed_files(root)
+        for path in changed_files(root)
         if language_of(path) is not None
         and not is_test_file(path, root)
         and not in_skipped_dir(path, root)
@@ -262,8 +206,8 @@ def run(argv: list[str] | None = None) -> int:
     root = options.project_root.resolve()
     try:
         files = select_files(options)
-    except GitError as exc:
-        print(str(exc), file=sys.stderr)
+    except GitStatusError as exc:
+        print(exc.message, file=sys.stderr)
         return exc.code
     if not files:
         print("No source files to analyze.")

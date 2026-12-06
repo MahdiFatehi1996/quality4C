@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from crap4c.cli import GitError, _changed_files, main, parse_args, run
+from crap4c.cli import main, parse_args, run
 from quality4c.options import take as _take
+from quality4c.sources import GitStatusError
+from quality4c.sources import changed_files as _changed_files
 from quality4c.sources import positionals as _positionals
 
 
@@ -28,7 +30,9 @@ def _write(root: Path, relative: str, source: str) -> Path:
 
 
 class _Completed:
-    def __init__(self, returncode: int, stdout: str, stderr: str = "") -> None:
+    """The bytes-returning shape quality4c.sources.git_status reads."""
+
+    def __init__(self, returncode: int, stdout: bytes, stderr: bytes = b"") -> None:
         self.returncode = returncode
         self.stdout = stdout
         self.stderr = stderr
@@ -37,8 +41,8 @@ class _Completed:
 def _git_status(root: Path, status: str):
     def fake(args, **_kwargs):
         if "rev-parse" in args:
-            return _Completed(0, f"{root.resolve()}\n")
-        return _Completed(0, status)
+            return _Completed(0, f"{root.resolve()}\n".encode("utf-8"))
+        return _Completed(0, status.encode("utf-8"))
 
     return fake
 
@@ -202,14 +206,14 @@ def test_selects_directories_filters_and_changed_files(tmp_path, monkeypatch, ca
     assert "No source files" in capsys.readouterr().out
 
     monkeypatch.setattr(
-        "crap4c.cli.subprocess.run",
+        "quality4c.sources.subprocess.run",
         _git_status(tmp_path, " M src/demo/core.c\0"),
     )
     assert run(["--root", str(tmp_path), "--no-coverage", "--changed"]) == 0
     assert ':name "choose"' in (tmp_path / ".metrics" / "crap.edn").read_text(encoding="utf-8")
 
     monkeypatch.setattr(
-        "crap4c.cli.subprocess.run",
+        "quality4c.sources.subprocess.run",
         lambda *_args, **_kwargs: _Completed(128, "", "fatal: not a git repository"),
     )
     assert run(["--root", str(tmp_path), "--no-coverage", "--changed"]) == 128
@@ -261,34 +265,32 @@ def test_changed_files_follow_git_status(tmp_path, monkeypatch, capsys):
         seen["args"] = args
         seen.update(kwargs)
         if "rev-parse" in args:
-            return _Completed(0, f"{tmp_path.resolve()}\n")
-        return _Completed(0, " M x\0?? sources/keep.c\0")
+            return _Completed(0, f"{tmp_path.resolve()}\n".encode("utf-8"))
+        return _Completed(0, " M x\0?? sources/keep.c\0".encode("utf-8"))
 
-    monkeypatch.setattr("crap4c.cli.subprocess.run", fake)
+    monkeypatch.setattr("quality4c.sources.subprocess.run", fake)
     found = _changed_files(tmp_path)
     assert seen["check"] is False
     assert seen["capture_output"] is True
-    assert seen["text"] is True
-    assert seen["encoding"] == "utf-8"
     assert "-z" in seen["args"]
     assert "--no-renames" in seen["args"]
     assert "--untracked-files=all" in seen["args"]
     assert found == [named.resolve(), keep.resolve()]
 
     monkeypatch.setattr(
-        "crap4c.cli.subprocess.run",
-        lambda *_a, **_k: _Completed(1, "", "git failed"),
+        "quality4c.sources.subprocess.run",
+        lambda *_a, **_k: _Completed(1, b"", "git failed".encode("utf-8")),
     )
-    with pytest.raises(GitError, match="git failed") as failed:
+    with pytest.raises(GitStatusError, match="git failed") as failed:
         _changed_files(tmp_path)
     assert failed.value.code == 1
     assert capsys.readouterr().err == ""
 
     monkeypatch.setattr(
-        "crap4c.cli.subprocess.run",
-        lambda *_a, **_k: _Completed(128, "", ""),
+        "quality4c.sources.subprocess.run",
+        lambda *_a, **_k: _Completed(128, b"", b""),
     )
-    with pytest.raises(GitError, match="git status failed") as silent:
+    with pytest.raises(GitStatusError, match="git status failed") as silent:
         _changed_files(tmp_path)
     assert silent.value.code == 128
 
@@ -309,7 +311,7 @@ def test_changed_selection_ignores_files_git_did_not_name(tmp_path, monkeypatch,
     _write(tmp_path, "src/other.c", "int other(void) { return 1; }\n")
 
     monkeypatch.setattr(
-        "crap4c.cli.subprocess.run",
+        "quality4c.sources.subprocess.run",
         _git_status(tmp_path, "?? src/kept.c\0"),
     )
     assert run(["--root", str(tmp_path), "--no-coverage", "--changed"]) == 0
@@ -460,7 +462,7 @@ def test_changed_skips_generated_and_test_directories(tmp_path, monkeypatch, cap
     for relative in skipped:
         _write(project, relative, "int gen(void) { return 1; }\n")
     status = " M src/demo/core.c\0" + "".join(f" M {item}\0" for item in skipped)
-    monkeypatch.setattr("crap4c.cli.subprocess.run", _git_status(project, status))
+    monkeypatch.setattr("quality4c.sources.subprocess.run", _git_status(project, status))
     assert run(["--root", str(project), "--no-coverage", "--changed"]) == 0
     out = capsys.readouterr().out
     assert "No source files" not in out

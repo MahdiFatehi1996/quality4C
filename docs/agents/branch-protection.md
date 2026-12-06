@@ -50,10 +50,29 @@ observed on PR #11's checks — the **job** names, as the warning above predicts
 | Setting | Value |
 | --- | --- |
 | Required checks | `Quality gate`, `Build docs site` |
-| Required approvals | 1 |
-| Include administrators | off (admin bypass is deliberate) |
+| Required approvals | none (see the record below) |
+| Include administrators | on (see the record below) |
 | Force pushes / deletions | off |
 | Linear history | not required |
+
+### Record: direct push restricted (2026-12-06, same day as the flip)
+
+The original flip left "Include administrators" off on purpose: the admin
+bypass let the maintainer merge their own PRs without a second approval.
+Later the same day the maintainer ordered direct push restricted for
+everyone, and the rule was re-applied through the API with
+`enforce_admins: true`. Two settings changed together:
+
+- **Include administrators: on.** The maintainer can no longer push to
+  `main` or merge around the required checks. A direct push now fails with
+  `GH006: Protected branch update failed` (verified with a throwaway push).
+- **Required approvals: removed.** With administrators included, the
+  original "1 approval" would have made the maintainer's own PRs
+  unmergeable — nobody can approve their own PR — and locked all merges.
+  The status checks are the gate instead.
+
+The maintainer can still merge their own green PR: a PR merge is not a
+direct push, and no approval is required.
 
 Future name changes: renaming a workflow or its job changes the observed check
 name — update the required checks here and in the same PR, per the maintenance
@@ -68,39 +87,36 @@ pattern**: `main`.
 
 1. **Require a pull request before merging** — enabled. Nobody lands changes
    by pushing directly to `main`; every change goes through a PR.
-2. **Require approvals** — `1`.
-3. **Require status checks to pass before merging** — enabled. In the search
+2. **Require status checks to pass before merging** — enabled. In the search
    box, type `Gate` and `Site check` and select exactly the names observed
    on a recent PR (see above).
-4. **Do not tick "Include administrators"** — the admin bypass is
-   **deliberate**: the maintainer merges their own PRs once the checks are
-   green, and the bypass lets them do that without a second approval.
-   Contributors are unaffected: they cannot merge a red or unreviewed PR, and
-   they cannot push to `main` at all.
+3. **Tick "Include administrators"** — the PR rule and the required checks
+   bind the maintainer too: direct push to `main` is blocked for everyone,
+   and merges happen through green PRs (the record below).
+4. Leave **Require approvals** off — the checks are the gate; a required
+   approval cannot be self-served on a solo repo.
 5. Leave **Require linear history** and **Require signed commits** unticked —
    neither has been decided (see the ADRs). Leave every other option at its
    default.
 
 Create the rule, then verify on the next pull request: the merge button stays
-blocked until all three checks are green and one approval is present, while
-the maintainer can still merge their own green PR.
+blocked until both checks are green, while the maintainer can still merge
+their own green PR.
 
 ## Site check is part of the flip
 
 `Site check` (`.github/workflows/site-check.yml`) now exists and is required
 alongside `Gate`: a pull request that breaks the docs
-site's tests or build must not merge either. Its paths filter means it runs
-only when the pull request touches the site's inputs (`docs/**`,
-`README.md`, the workflow file); a pull request that touches nothing the
-filter matches never reports the check, and GitHub holds a required check
-that has not run — the merge button stays blocked with an "Expected" entry.
-If that becomes a problem for code-only pull requests, the fix is in
-`site-check.yml` (a job that reports success when the filter does not
-match), not here.
+site's tests or build must not merge either. It runs on **every** pull
+request, with no paths filter: GitHub holds a required check that has not
+run, so a pull request that touched nothing the old filter matched (a
+release-please PR changes only `CHANGELOG.md` and version files) would never
+report the check and the merge button would stay blocked with an "Expected"
+entry. The paths filter remains on pushes to `main` only.
 
 The rollout precondition still applies in full: the workflow must have run
 green on `main` at least once before the flip, so its observed check name
-can be selected in step 3.
+can be selected in step 2.
 
 ## Maintenance
 
@@ -108,8 +124,8 @@ can be selected in step 3.
   this page: renaming the `Gate` workflow (or its job) changes the check
   names GitHub reports. Update the required checks in
   Settings and this page in the same PR, and verify once green on `main`.
-- Any new workflow whose check must block merges gets added to step 3 here,
+- Any new workflow whose check must block merges gets added to step 2 here,
   after it has run green on `main` at least once.
-- The admin bypass in step 4 is a recorded decision, not an oversight. Changing
-  it (for example, requiring the rule to bind admins too) is a maintainer
-  decision to be recorded on this page.
+- Including administrators (no admin bypass) is a recorded decision — the
+  record above. Reverting to an admin bypass is a maintainer decision to be
+  recorded on this page.

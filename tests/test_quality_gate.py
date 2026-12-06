@@ -11,6 +11,7 @@ repository itself.
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -110,6 +111,17 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def bootstrap_inventory(repo: Path) -> None:
+    """Give a scratch tree an inventory matching its own comments."""
+    subprocess.run(
+        [sys.executable, "scripts/checks/comment-ratchet.py", "--update"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+
 def seeded_repo(tmp_path: Path, module: str, test_source: str) -> Path:
     """A scratch tree with the single-distribution layout and one seeded module."""
     repo = tmp_path / "repo"
@@ -122,6 +134,7 @@ def seeded_repo(tmp_path: Path, module: str, test_source: str) -> Path:
     (package / "seeded.py").write_text(module, encoding="utf-8", newline="\n")
     (repo / "tests").mkdir()
     (repo / "tests" / "test_seeded.py").write_text(test_source, encoding="utf-8", newline="\n")
+    bootstrap_inventory(repo)
     return repo
 
 
@@ -132,6 +145,7 @@ def plain_repo(tmp_path: Path) -> Path:
     repo.mkdir()
     shutil.copytree(ROOT / "scripts", repo / "scripts")
     assert git(repo, "init", "-q").returncode == 0
+    bootstrap_inventory(repo)
     return repo
 
 

@@ -9,6 +9,7 @@ monorepo layout.
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +98,16 @@ def seed(repo: Path, content: str, tracked: bool = True) -> Path:
     return target
 
 
+def bootstrap_inventory(repo: Path) -> None:
+    subprocess.run(
+        [sys.executable, "scripts/checks/comment-ratchet.py", "--update"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     """A scratch git repository mirroring the single-distribution layout."""
@@ -111,6 +122,9 @@ def repo(tmp_path: Path) -> Path:
     assert git(repo, "init", "-q").returncode == 0
     assert git(repo, "config", "user.email", "qa@example.com").returncode == 0
     assert git(repo, "config", "user.name", "Quality Gate").returncode == 0
+    # The inventory must cover the whole scratch tree, so it is built last -
+    # exactly what a repository adopting the ratchet does once.
+    bootstrap_inventory(repo)
     return repo
 
 

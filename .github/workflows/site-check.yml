@@ -5,23 +5,21 @@
 # provisioning (docs/agents/branch-protection.md) requires this status check
 # by that exact name - do not rename it without updating that provisioning.
 #
-# Paths filter: docs/** covers the VitePress sources and their node tests;
-# README.md is a site input too (the tool pages are generated from its tool
-# sections at build time, ADR 0002); the workflow file itself so changes to
-# the check re-run the check.
+# Paths filter (pushes to main only): docs/** covers the VitePress sources
+# and their node tests; README.md is a site input too (the tool pages are
+# generated from its tool sections at build time, ADR 0002); the workflow
+# file itself so changes to the check re-run the check.
 #
-# Not required by branch protection on pushes to main; the required-check
-# flip picks the name from a pull request run, where this workflow runs
-# just like Gate and Mutation (PR).
+# Pull requests run unconditionally, with no paths filter: branch protection
+# holds a required check that has not run, and a release-please pull request
+# (CHANGELOG.md and version files only) would otherwise never report the
+# check and never merge. The required-check name is this workflow's job
+# name, `Build docs site`.
 
 name: Site check
 
 on:
   pull_request:
-    paths:
-      - "docs/**"
-      - "README.md"
-      - ".github/workflows/site-check.yml"
   push:
     branches:
       - main

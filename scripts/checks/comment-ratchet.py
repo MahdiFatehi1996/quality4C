@@ -42,7 +42,17 @@ import tokenize
 from pathlib import Path
 
 INVENTORY_NAME = "comment-inventory.txt"
-EXCLUDED_PREFIXES = ("tests/fixtures/", ".venv/", "target/", "node_modules/", ".metrics/")
+# Generated, vendored, and build trees: copies of real sources an editable
+# install or a test run leaves behind. Their comments are the originals',
+# not new claims. `build/` is the setuptools tree (gitignored).
+EXCLUDED_PREFIXES = (
+    "tests/fixtures/",
+    ".venv/",
+    "target/",
+    "node_modules/",
+    "build/",
+    ".metrics/",
+)
 DEFAULT_CATEGORY = "pending"
 
 # A comment is a contract when an external system or tool imposes it and

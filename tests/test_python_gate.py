@@ -52,6 +52,27 @@ def run_bash(repo: Path, script: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def run_bash_without_tools(repo: Path, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    """Run the gate with a PATH that carries no Python, ruff or mypy.
+
+    bash itself is invoked by absolute path, so the child's PATH can be a
+    directory with nothing on it: env.sh then exports every tool name empty,
+    exactly as on a machine without the dev environment installed.
+    """
+    empty = tmp_path / "empty-bin"
+    empty.mkdir()
+    return subprocess.run(
+        [shutil.which("bash"), "scripts/checks/python-gate.sh"],
+        cwd=repo,
+        env={**os.environ, "PATH": str(empty)},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *args],
@@ -105,6 +126,15 @@ def test_installer_wires_the_hook_into_git(repo: Path, tmp_path_factory: Any) ->
     hook = repo / ".git" / "hooks" / "pre-commit"
     assert hook.is_file()
     assert "python-gate" in hook.read_text(encoding="utf-8")
+
+
+def test_a_missing_tool_is_named_in_the_message(repo: Path, tmp_path: Path) -> None:
+    """The gate names which tool is absent, not just that one is."""
+    result = run_bash_without_tools(repo, tmp_path)
+    output = result.stdout + result.stderr
+    assert result.returncode == 1
+    assert "PYTHON is missing" in output
+    assert "missing tool" not in output
 
 
 def test_a_clean_tree_passes_the_gate(repo: Path) -> None:

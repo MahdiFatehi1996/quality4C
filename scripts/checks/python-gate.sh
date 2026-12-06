@@ -9,9 +9,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || { echo "[python-gate] cannot enter repo root: $ROOT" >&2; exit 1; }
 . "$ROOT/scripts/hooks/env.sh"
 
-for tool in "$PYTHON" "$RUFF" "$MYPY"; do
-    if [ -z "$tool" ]; then
-        echo "[python-gate] missing tool; run 'pip install -e \".[dev]\"' in the repo root" >&2
+# Name the absent tool, like the later gates name a missing Python module:
+# a message that does not say which one sends the contributor hunting.
+for tool in PYTHON RUFF MYPY; do
+    if [ -z "${!tool}" ]; then
+        echo "[python-gate] $tool is missing; run 'pip install -e \".[dev]\"' in the repo root" >&2
         exit 1
     fi
 done

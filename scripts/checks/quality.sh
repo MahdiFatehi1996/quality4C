@@ -24,7 +24,7 @@
 # mutation scripts.
 set -u
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"
 cd "$ROOT" || { echo "[quality] cannot enter repo root: $ROOT" >&2; exit 1; }
 . "$ROOT/scripts/hooks/env.sh"
 . "$ROOT/scripts/checks/common.sh"

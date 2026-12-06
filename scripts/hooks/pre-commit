@@ -7,7 +7,7 @@
 # of bypassing it.
 set -u
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"
 cd "$ROOT" || { echo "[pre-commit] cannot enter repo root: $ROOT" >&2; exit 1; }
 
 # The gate sources scripts/hooks/env.sh itself and aggregates its stages.

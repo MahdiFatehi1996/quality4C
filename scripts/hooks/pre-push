@@ -9,7 +9,7 @@
 # push; fix the cause instead of bypassing it.
 set -u
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"
 cd "$ROOT" || { echo "[pre-push] cannot enter repo root: $ROOT" >&2; exit 1; }
 
 FAIL=0

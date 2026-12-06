@@ -1,6 +1,6 @@
 [project]
 name = "quality4c"
-version = "0.1.0"
+version = "0.2.0"
 description = "C code quality tools: CRAP scores, structural duplication, and mutation testing, in the snapshots uml-viewer reads."
 readme = "README.md"
 license = { file = "LICENSE" }

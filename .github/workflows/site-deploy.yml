@@ -1,0 +1,66 @@
+name: Deploy site
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag to build. Defaults to the latest published release.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One Pages concurrency group: a deploy in flight is cancelled rather than
+# racing another one for the Pages environment.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+      - name: Resolve site version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.version }}
+        run: |
+          version="${RELEASE_TAG:-${INPUT_TAG:-}}"
+          if [ -z "$version" ]; then
+            version="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          fi
+          echo "value=${version:-dev}" >> "$GITHUB_OUTPUT"
+      - name: Build site
+        env:
+          Q4C_VERSION: ${{ steps.version.outputs.value }}
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

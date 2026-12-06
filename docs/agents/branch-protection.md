@@ -14,7 +14,8 @@ from check runs GitHub has actually seen: a check name that has never run on
 this repo cannot be selected. So:
 
 1. Merge the PR that adds the workflows (`.github/workflows/gate.yml`,
-   `.github/workflows/mutation-pr.yml`) to `main`.
+   `.github/workflows/mutation-pr.yml`,
+   `.github/workflows/site-check.yml`) to `main`.
 2. Let the workflows run at least once — the next pull request does it (open a
    throwaway PR if none is pending).
 3. Read the **actual check names** off that PR's Checks list (see below).
@@ -26,10 +27,13 @@ this repo cannot be selected. So:
 | --- | --- | --- | --- |
 | `Gate` | `.github/workflows/gate.yml` | The repo's own check scripts: `scripts/checks/python-gate.sh` (ruff format --check, ruff check, mypy) and `scripts/checks/quality.sh` (test suite under coverage, crapper CRAP < 10, dryer duplication < 0.8). | ~2 minutes |
 | `Mutation (PR)` | `.github/workflows/mutation-pr.yml` → `scripts/checks/mutation-pr.sh` | The pinned upstream mutator with `--changed` over the PR's added and modified Python files; red when tests pass with mutants alive in functions the PR touched (ADR 0003). | Minutes to tens of minutes, depending on how many functions the PR changes |
+| `Site check` | `.github/workflows/site-check.yml` | The docs site's own checks in `docs/`: `npm test` (the node tests of the site scripts) and `npm run build` (VitePress plus the post-build check). | ~1–2 minutes |
 
 `Gate` runs on pull requests and pushes to `main`; `Mutation (PR)` runs on pull
 requests only. `Gate` also runs on pushes to `main`, so the check names appear
-on main's own runs as well.
+on main's own runs as well. `Site check` runs on pull requests and pushes to
+`main` when a paths filter matches — the pull request touches `docs/**` or
+`README.md`, or the workflow file itself changed.
 
 ### Match the observed check names, not this page's guess
 
@@ -53,8 +57,8 @@ pattern**: `main`.
    by pushing directly to `main`; every change goes through a PR.
 2. **Require approvals** — `1`.
 3. **Require status checks to pass before merging** — enabled. In the search
-   box, type `Gate` and `Mutation (PR)` and select exactly the names observed
-   on a recent PR (see above).
+   box, type `Gate`, `Mutation (PR)` and `Site check` and select exactly the
+   names observed on a recent PR (see above).
 4. **Do not tick "Include administrators"** — the admin bypass is
    **deliberate**: the maintainer merges their own PRs once the checks are
    green, and the bypass lets them do that without a second approval.
@@ -65,17 +69,25 @@ pattern**: `main`.
    default.
 
 Create the rule, then verify on the next pull request: the merge button stays
-blocked until both checks are green and one approval is present, while the
-maintainer can still merge their own green PR.
+blocked until all three checks are green and one approval is present, while
+the maintainer can still merge their own green PR.
 
-## Not required today
+## Site check is part of the flip
 
-There is **no site check** to require. Checking the docs site at PR time was
-deferred to a later decision; today only the docs **deploy** workflow exists
-(`site-deploy.yml`, release-triggered per ADR 0002), and it is not a pull
-request check. Do not add anything site-related to the required checks. If a
-site-check workflow lands later, update this page in the same PR: run it green
-on `main` once, then add its observed check name to step 3.
+`Site check` (`.github/workflows/site-check.yml`) now exists and is required
+alongside `Gate` and `Mutation (PR)`: a pull request that breaks the docs
+site's tests or build must not merge either. Its paths filter means it runs
+only when the pull request touches the site's inputs (`docs/**`,
+`README.md`, the workflow file); a pull request that touches nothing the
+filter matches never reports the check, and GitHub holds a required check
+that has not run — the merge button stays blocked with an "Expected" entry.
+If that becomes a problem for code-only pull requests, the fix is in
+`site-check.yml` (a job that reports success when the filter does not
+match), not here.
+
+The rollout precondition still applies in full: the workflow must have run
+green on `main` at least once before the flip, so its observed check name
+can be selected in step 3.
 
 ## Maintenance
 

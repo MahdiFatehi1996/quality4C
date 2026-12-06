@@ -11,6 +11,7 @@ when the survivors grow above the committed baseline.
 Usage:
     scripts/checks/mutation.py --report-only              # counts only
     scripts/checks/mutation.py --max-survivors 23         # ratchet the survivors
+    scripts/checks/mutation.py --baseline-file <file>     # ratchet via the committed file
 
 Exit codes: 0 pass, 1 ratchet exceeded, 2 no snapshots or missing baseline.
 """
@@ -59,6 +60,30 @@ def aggregate(directory: Path) -> list[tuple[Path, int, int]]:
     return [(snapshot, *count_outcomes(snapshot)) for snapshot in sorted(directory.rglob("*.edn"))]
 
 
+def read_baseline(path: Path) -> int | None:
+    """Return the committed survivor count from a baseline file.
+
+    The file holds one line with just the number; ``#`` lines are comments.
+    A missing file, no count, or more than one is None: no committed baseline.
+    """
+
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    counts = [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    if len(counts) != 1:
+        return None
+    try:
+        return int(counts[0])
+    except ValueError:
+        return None
+
+
 def gate(total_survived: int, max_survivors: int | None) -> int:
     """Exit code for the ratchet: 1 above the baseline, 2 without one."""
 
@@ -99,9 +124,30 @@ def main(argv: list[str] | None = None) -> int:
         help="fail when the survivors exceed this committed baseline",
     )
     parser.add_argument(
+        "--baseline-file",
+        help="read the baseline from this committed file instead of --max-survivors",
+    )
+    parser.add_argument(
         "--report-only", action="store_true", help="print the counts without gating"
     )
     args = parser.parse_args(argv)
+
+    if args.baseline_file and args.max_survivors is not None:
+        print(
+            "mutation: pass --baseline-file or --max-survivors, not both",
+            file=sys.stderr,
+        )
+        return EXIT_BROKEN
+    if args.baseline_file:
+        path = ROOT / args.baseline_file
+        args.max_survivors = read_baseline(path)
+        if args.max_survivors is None:
+            print(
+                f"mutation: no committed baseline in {path} (expected one line with "
+                "just the count; '#' lines are comments)",
+                file=sys.stderr,
+            )
+            return EXIT_BROKEN
 
     directory = ROOT / args.metrics
     rows = aggregate(directory)

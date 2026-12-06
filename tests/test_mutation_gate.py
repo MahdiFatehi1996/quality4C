@@ -103,3 +103,5 @@ def test_no_snapshots_fails_even_in_report_only_mode(capsys, tmp_path):
     assert code != 0
     assert "no snapshots" in err
     assert out == ""
+
+        f"# Committed nightly ratchet. Only ever lowered by a maintainer.\n{TOTAL_SURVIVED}\n",

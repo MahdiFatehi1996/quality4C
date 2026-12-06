@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run crap4c, creating a local virtualenv on first use.
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+if [ -x "$ROOT/.venv/bin/python" ]; then
+  PY="$ROOT/.venv/bin/python"
+elif [ -x "$ROOT/.venv/Scripts/python.exe" ]; then
+  PY="$ROOT/.venv/Scripts/python.exe"
+else
+  python3 -m venv "$ROOT/.venv" 2>/dev/null || python -m venv "$ROOT/.venv"
+  if [ -x "$ROOT/.venv/bin/python" ]; then
+    PY="$ROOT/.venv/bin/python"
+  else
+    PY="$ROOT/.venv/Scripts/python.exe"
+  fi
+  "$PY" -m pip install -e "$ROOT"
+fi
+exec "$PY" -m crap4c "$@"

@@ -5,11 +5,11 @@
 # gate (ruff format --check, ruff check, mypy) before every commit, and the
 # pre-push hook runs the full-suite gate (pytest with coverage, crapper and
 # dryer) before every push. The hook scripts are the real gates and need no
-# framework, so they are installed as-is; .pre-commit-config.yaml only
-# registers them for `pre-commit` users.
+# framework, so they are installed as-is; .pre-commit-config.yaml registers
+# those same scripts for `pre-commit` framework users.
 set -u
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)"
 
 if ! git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     echo "[ERROR] $ROOT is not a Git worktree." >&2

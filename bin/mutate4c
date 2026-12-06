@@ -1,6 +1,5 @@
 #!/bin/sh
-# Run mutate4c, creating a local virtualenv on first use.
-ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "${0%/*}/.." && pwd)
 if [ -x "$ROOT/.venv/bin/python" ]; then
   PY="$ROOT/.venv/bin/python"
 elif [ -x "$ROOT/.venv/Scripts/python.exe" ]; then

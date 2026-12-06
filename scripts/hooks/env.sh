@@ -6,7 +6,7 @@
 # checks run the same tools.
 # No shebang: this file is sourced, never executed.
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"
 
 # The development environment lives in the repository root:
 #   pip install -e ".[dev]"
@@ -29,7 +29,6 @@ else
 fi
 export PYTHON
 
-# ruff and mypy come from the same environment as PYTHON.
 RUFF=""
 MYPY=""
 if [ -n "$VENV_BIN" ]; then

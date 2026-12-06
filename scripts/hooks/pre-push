@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Local pre-push hook: the full gate before code leaves the machine.
+#
+# Install it with `bash scripts/install-hooks.sh`. It repeats the fast
+# pre-commit checks and then runs the full-suite quality gate: the test
+# suite under coverage, the CRAP limit and the duplication limit. Mutation
+# testing is CI-only (ADR 0003): it needs symlink overlays this workstation
+# cannot create, so no local hook runs it. Any failing check blocks the
+# push; fix the cause instead of bypassing it.
+set -u
+
+ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"
+cd "$ROOT" || { echo "[pre-push] cannot enter repo root: $ROOT" >&2; exit 1; }
+
+FAIL=0
+
+echo "[pre-push] 1/2 fast Python gate (ruff format --check, ruff check, mypy)"
+if ! bash scripts/checks/python-gate.sh; then FAIL=1; fi
+
+echo "[pre-push] 2/2 test suite with coverage, CRAP and duplication"
+if ! bash scripts/checks/quality.sh; then FAIL=1; fi
+
+if [ "$FAIL" -ne 0 ]; then
+    echo "[pre-push] FAILED - push blocked." >&2
+    exit 1
+fi

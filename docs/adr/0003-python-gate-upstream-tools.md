@@ -1,0 +1,7 @@
+# The Python quality gate uses Uncle Bob's crapper, dryer, and mutator
+
+quality4C's own tools analyze C, so the gate for its Python source delegates the metrics to the multi-language upstream tools: crapper for CRAP, dryer for structural duplication, and mutator for mutation testing, each pinned by commit. ruff and mypy cover formatting, lint, and types; pytest produces the single LCOV report that crapper and mutator reuse. Mutation runs in CI only, because mutator needs symlink overlays the Windows workstation cannot create (verified on the workstation: `os.symlink` fails with `WinError 1314`, and a mutator trial run crashed in its worker linking); it mutates changed functions on pull requests, where a survivor in a changed function blocks the PR; the nightly full run is a **ratchet**: a committed baseline survivor count, which the gate fails on and which only ever lowers, instead of waiting for the baseline to reach zero.
+
+**Considered Options**: run crap4C, dry4C, and mutate4C on a C fixture corpus (does not measure the Python code that ships); skip mutation (leaves test quality unmeasured); install from PyPI (crapper and dryer publish no files, and the PyPI mutator is older than upstream).
+
+**Consequences**: the gate depends on three external repositories pinned by SHA. Thresholds are CRAP below 10 and duplication below 0.8, so `parse_args` is split in each package to clear the CRAP limit.

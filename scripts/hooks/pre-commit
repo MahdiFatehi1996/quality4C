@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Local pre-commit hook: the fast gate before a commit.
+#
+# Install it with `bash scripts/install-hooks.sh`. It runs the Python gate
+# (ruff format --check, ruff check, mypy); the slower checks arrive in the
+# pre-push hook. Any failing check blocks the commit; fix the cause instead
+# of bypassing it.
+set -u
+
+ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"
+cd "$ROOT" || { echo "[pre-commit] cannot enter repo root: $ROOT" >&2; exit 1; }
+
+# The gate sources scripts/hooks/env.sh itself and aggregates its stages.
+bash scripts/checks/python-gate.sh

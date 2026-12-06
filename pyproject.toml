@@ -1,0 +1,67 @@
+[project]
+name = "quality4c"
+version = "0.1.0"
+description = "C code quality tools: CRAP scores, structural duplication, and mutation testing, in the snapshots uml-viewer reads."
+readme = "README.md"
+license = { file = "LICENSE" }
+classifiers = ["License :: OSI Approved :: Zero-Clause BSD (0BSD)"]
+requires-python = ">=3.11"
+dependencies = [
+    "tree-sitter>=0.24",
+    "tree-sitter-language-pack>=0.7",
+]
+
+[project.scripts]
+crap4c = "crap4c.cli:main"
+dry4c = "dry4c.cli:main"
+mutate4c = "mutate4c.cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "coverage>=7.6",
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+    # The upstream tools the Python gate runs, pinned by commit (ADR 0003).
+    # crapper and dryer publish no releases, so the gate installs them from
+    # git at exactly the commits scripts/checks/quality.sh was verified with.
+    "crapper @ git+https://github.com/unclebob/crapper.git@fdd0c01387e4211c74b23c2cdd11c06d90883838",
+    "dryer @ git+https://github.com/unclebob/dryer.git@ad371d460854b937039410d2c3889a4da94a753a",
+    # The mutation gate (scripts/checks/mutation-pr.sh) runs this in
+    # differential mode over a PR's changed functions, on the runners where
+    # mutator's symlink worker overlays work. mutator imports crapper at
+    # runtime but does not depend on it, so this pin alongside crapper's
+    # satisfies that import from the same venv.
+    "mutator @ git+https://github.com/unclebob/mutator.git@264dc965fa79b60942018143e7e323b517635a69",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = ["src"]
+
+[[tool.mypy.overrides]]
+# tree_sitter_language_pack ships no type stubs; the gate checks our code,
+# not the parser bindings, so a fresh clone need not have it installed.
+module = ["tree_sitter_language_pack", "tree_sitter_language_pack.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    # End-to-end tests of the gate scripts themselves. The gate's own pytest
+    # run (scripts/checks/quality.sh) deselects them: running the gate from
+    # inside a test of the gate would recurse.
+    "gate: end-to-end tests of the gate scripts (deselected by quality.sh)",
+]

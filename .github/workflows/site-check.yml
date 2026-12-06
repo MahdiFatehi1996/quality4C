@@ -1,0 +1,52 @@
+# Site check - the docs site's tests and build, run on every pull request
+# and every push to main that touches the site's inputs.
+#
+# The workflow name `Site check` is a contract: the branch protection
+# provisioning (docs/agents/branch-protection.md) requires this status check
+# by that exact name - do not rename it without updating that provisioning.
+#
+# Paths filter: docs/** covers the VitePress sources and their node tests;
+# README.md is a site input too (the tool pages are generated from its tool
+# sections at build time, ADR 0002); the workflow file itself so changes to
+# the check re-run the check.
+#
+# Not required by branch protection on pushes to main; the required-check
+# flip picks the name from a pull request run, where this workflow runs
+# just like Gate and Mutation (PR).
+
+name: Site check
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "README.md"
+      - ".github/workflows/site-check.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - "README.md"
+      - ".github/workflows/site-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build docs site
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

@@ -1,0 +1,20 @@
+# Registry for `pre-commit` users. The hook script is the real gate; this
+# file only lets the framework run it. Install the hook without the
+# framework using `bash scripts/install-hooks.sh`.
+repos:
+  - repo: local
+    hooks:
+      - id: python-gate
+        name: python gate (ruff format --check, ruff check, mypy)
+        entry: bash scripts/hooks/pre-commit
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: python-quality-gate
+        name: python quality gate (pytest with coverage, crapper, dryer)
+        entry: bash scripts/hooks/pre-push
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

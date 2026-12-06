@@ -1,9 +1,14 @@
 __pycache__/
 *.py[cod]
+.coverage
+.coverage.*
 .venv/
 venv/
 *.egg-info/
 build/
 dist/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .metrics/
+target/

@@ -1,0 +1,66 @@
+# Gate - the full quality gate, run off-machine on every pull request and
+# every push to main.
+#
+# The workflow does NOT re-implement the gate: it invokes the repo's own
+# check scripts, the exact same ones the local git hooks run. One source of
+# truth, same thresholds:
+#   - scripts/checks/python-gate.sh  (pre-commit stage: ruff format --check,
+#     ruff check, mypy)
+#   - scripts/checks/quality.sh      (pre-push stage: the test suite under
+#     coverage, crapper CRAP < 10, dryer duplication < 0.8)
+#
+# One job, one step per stage, so a red check run names the stage that
+# failed. The workflow name `Gate` is a contract: ticket #10's branch
+# protection provisioning will require this status check by that exact
+# name - do not rename it without updating that provisioning.
+#
+# No paths filter: every pull request runs the gate in full. Mutation
+# testing has its own workflow (ADR 0003) and the docs site checks are not
+# assigned here.
+
+name: Gate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# Superseded runs for the same pull request (or the same main ref) are
+# cancelled rather than queued behind each other.
+concurrency:
+  group: gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pinned to 3.13: the newest interpreter the package supports in CI
+      # (requires-python >= 3.11; ruff targets py311 and mypy checks under
+      # python_version 3.11, so the tools still enforce the 3.11 floor).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # The dev extra carries ruff, mypy, pytest, coverage and the
+      # git-pinned upstream tools (crapper, dryer) the quality.sh gate runs.
+      - name: Install the distribution with the dev extra
+        run: pip install -e ".[dev]"
+
+      - name: Fast Python gate (ruff format --check, ruff check, mypy)
+        timeout-minutes: 5
+        run: bash scripts/checks/python-gate.sh
+
+      - name: Quality gate (test suite under coverage, CRAP < 10, dup < 0.8)
+        timeout-minutes: 10
+        run: bash scripts/checks/quality.sh

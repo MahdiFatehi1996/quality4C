@@ -1,0 +1,7 @@
+# The Python gate is ruff, mypy, and pytest
+
+quality4C's own quality gate stops at its own dev tooling: ruff for formatting and lint, mypy for types, and the test suite in the pre-push hook and CI — plus the comment ratchet. ADR 0003 had delegated the gate to Uncle Bob's upstream multi-language tools (crapper, dryer, mutator), each pinned by commit; that delegation is dropped. The upstream tools remain what this repository **ships** — the products analyze C projects — but they no longer gate the Python source that ships them.
+
+**Considered Options**: keep the upstream gates as ADR 0003 planned (dropped: the first full nightly mutator pass was terminated by its step budget before measuring anything, and the CRAP and duplication limits largely restate what a small, fully tested codebase already enforces through ruff, mypy, and the suite); keep crapper and dryer but drop mutator (dropped: partial adoption keeps the same maintenance surface for what the suite already covers); drop the pre-push hook entirely (dropped: the fast gate alone does not run the suite before code leaves the machine).
+
+**Consequences**: the dev extra no longer pins the three upstream repositories; the mutation workflows, the survivor ratchet, and its (never committed) baseline are deleted; branch protection requires only the `Quality gate` and `Build docs site` checks; the comment ratchet stays, now the only ratchet in the repository.

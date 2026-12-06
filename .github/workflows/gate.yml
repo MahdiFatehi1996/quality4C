@@ -3,20 +3,19 @@
 #
 # The workflow does NOT re-implement the gate: it invokes the repo's own
 # check scripts, the exact same ones the local git hooks run. One source of
-# truth, same thresholds:
+# truth:
 #   - scripts/checks/python-gate.sh  (pre-commit stage: ruff format --check,
-#     ruff check, mypy)
-#   - scripts/checks/quality.sh      (pre-push stage: the test suite under
-#     coverage, crapper CRAP < 10, dryer duplication < 0.8)
+#     ruff check, mypy, comment ratchet)
+#   - the test suite                 (pre-push stage)
 #
 # One job, one step per stage, so a red check run names the stage that
-# failed. The workflow name `Gate` is a contract: ticket #10's branch
-# protection provisioning will require this status check by that exact
-# name - do not rename it without updating that provisioning.
+# failed. The workflow name `Gate` and the job name `Quality gate` are
+# contracts: branch protection requires this status check by these exact
+# names - do not rename them without updating that provisioning
+# (docs/agents/branch-protection.md).
 #
-# No paths filter: every pull request runs the gate in full. Mutation
-# testing has its own workflow (ADR 0003) and the docs site checks are not
-# assigned here.
+# No paths filter: every pull request runs the gate in full. The docs site
+# has its own workflow (site-check.yml).
 
 name: Gate
 
@@ -52,8 +51,6 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      # The dev extra carries ruff, mypy, pytest, coverage and the
-      # git-pinned upstream tools (crapper, dryer) the quality.sh gate runs.
       - name: Install the distribution with the dev extra
         run: pip install -e ".[dev]"
 
@@ -61,6 +58,6 @@ jobs:
         timeout-minutes: 5
         run: bash scripts/checks/python-gate.sh
 
-      - name: Quality gate (test suite under coverage, CRAP < 10, dup < 0.8)
+      - name: Test suite
         timeout-minutes: 10
-        run: bash scripts/checks/quality.sh
+        run: python -m pytest -q -m "not gate"

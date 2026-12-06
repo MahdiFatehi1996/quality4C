@@ -14,7 +14,6 @@ from check runs GitHub has actually seen: a check name that has never run on
 this repo cannot be selected. So:
 
 1. Merge the PR that adds the workflows (`.github/workflows/gate.yml`,
-   `.github/workflows/mutation-pr.yml`,
    `.github/workflows/site-check.yml`) to `main`.
 2. Let the workflows run at least once — the next pull request does it (open a
    throwaway PR if none is pending).
@@ -25,22 +24,19 @@ this repo cannot be selected. So:
 
 | Check | Workflow | What it runs | Rough cost |
 | --- | --- | --- | --- |
-| `Gate` | `.github/workflows/gate.yml` | The repo's own check scripts: `scripts/checks/python-gate.sh` (ruff format --check, ruff check, mypy) and `scripts/checks/quality.sh` (test suite under coverage, crapper CRAP < 10, dryer duplication < 0.8). | ~2 minutes |
-| `Mutation (PR)` | `.github/workflows/mutation-pr.yml` → `scripts/checks/mutation-pr.sh` | The pinned upstream mutator with `--changed` over the PR's added and modified Python files; red when tests pass with mutants alive in functions the PR touched (ADR 0003). | Minutes to tens of minutes, depending on how many functions the PR changes |
+| `Gate` | `.github/workflows/gate.yml` | The repo's own check scripts: `scripts/checks/python-gate.sh` (ruff format --check, ruff check, mypy, comment ratchet) and the test suite. | ~2 minutes |
 | `Site check` | `.github/workflows/site-check.yml` | The docs site's own checks in `docs/`: `npm test` (the node tests of the site scripts) and `npm run build` (VitePress plus the post-build check). | ~1–2 minutes |
 
-`Gate` runs on pull requests and pushes to `main`; `Mutation (PR)` runs on pull
-requests only. `Gate` also runs on pushes to `main`, so the check names appear
-on main's own runs as well. `Site check` runs on pull requests and pushes to
+`Gate` runs on pull requests and pushes to `main` — on pushes to `main` its
+check names appear on main's own runs as well. `Site check` runs on pull requests and pushes to
 `main` when a paths filter matches — the pull request touches `docs/**` or
 `README.md`, or the workflow file itself changed.
 
 ### Match the observed check names, not this page's guess
 
 GitHub exposes a workflow's check name as the workflow name (`Gate`,
-`Mutation (PR)`) or as `<workflow> / <job>` (`Gate / Quality gate`,
-`Mutation (PR) / mutate`), depending on how the run was triggered and how the
-jobs are named. **Do not trust the examples above or this page — select the
+`Site check`) or as `<workflow> / <job>` (`Gate / Quality gate`), depending on
+how the run was triggered and how the jobs are named. **Do not trust the examples above or this page — select the
 names you actually see** in a recent pull request's Checks tab; the required
 checks field autocompletes from observed names. If the name you expect does not
 appear, either the workflow has not run yet (go back to rollout order) or it
@@ -53,7 +49,7 @@ observed on PR #11's checks — the **job** names, as the warning above predicts
 
 | Setting | Value |
 | --- | --- |
-| Required checks | `Quality gate`, `Build docs site`, `mutate` |
+| Required checks | `Quality gate`, `Build docs site` |
 | Required approvals | 1 |
 | Include administrators | off (admin bypass is deliberate) |
 | Force pushes / deletions | off |
@@ -74,8 +70,8 @@ pattern**: `main`.
    by pushing directly to `main`; every change goes through a PR.
 2. **Require approvals** — `1`.
 3. **Require status checks to pass before merging** — enabled. In the search
-   box, type `Gate`, `Mutation (PR)` and `Site check` and select exactly the
-   names observed on a recent PR (see above).
+   box, type `Gate` and `Site check` and select exactly the names observed
+   on a recent PR (see above).
 4. **Do not tick "Include administrators"** — the admin bypass is
    **deliberate**: the maintainer merges their own PRs once the checks are
    green, and the bypass lets them do that without a second approval.
@@ -92,7 +88,7 @@ the maintainer can still merge their own green PR.
 ## Site check is part of the flip
 
 `Site check` (`.github/workflows/site-check.yml`) now exists and is required
-alongside `Gate` and `Mutation (PR)`: a pull request that breaks the docs
+alongside `Gate`: a pull request that breaks the docs
 site's tests or build must not merge either. Its paths filter means it runs
 only when the pull request touches the site's inputs (`docs/**`,
 `README.md`, the workflow file); a pull request that touches nothing the
@@ -109,8 +105,8 @@ can be selected in step 3.
 ## Maintenance
 
 - The `Gate` workflow's header comment states that its name is a contract with
-  this page: renaming the `Gate` or `Mutation (PR)` workflow (or their jobs)
-  changes the check names GitHub reports. Update the required checks in
+  this page: renaming the `Gate` workflow (or its job) changes the check
+  names GitHub reports. Update the required checks in
   Settings and this page in the same PR, and verify once green on `main`.
 - Any new workflow whose check must block merges gets added to step 3 here,
   after it has run green on `main` at least once.

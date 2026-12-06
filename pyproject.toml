@@ -19,20 +19,8 @@ mutate4c = "mutate4c.cli:main"
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
-    "coverage>=7.6",
     "ruff>=0.17.6",
     "mypy>=2.4.1",
-    # The upstream tools the Python gate runs, pinned by commit (ADR 0003).
-    # crapper and dryer publish no releases, so the gate installs them from
-    # git at exactly the commits scripts/checks/quality.sh was verified with.
-    "crapper @ git+https://github.com/unclebob/crapper.git@fdd0c01387e4211c74b23c2cdd11c06d90883838",
-    "dryer @ git+https://github.com/unclebob/dryer.git@ad371d460854b937039410d2c3889a4da94a753a",
-    # The mutation gate (scripts/checks/mutation-pr.sh) runs this in
-    # differential mode over a PR's changed functions, on the runners where
-    # mutator's symlink worker overlays work. mutator imports crapper at
-    # runtime but does not depend on it, so this pin alongside crapper's
-    # satisfies that import from the same venv.
-    "mutator @ git+https://github.com/unclebob/mutator.git@264dc965fa79b60942018143e7e323b517635a69",
 ]
 
 [build-system]
@@ -60,8 +48,8 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 pythonpath = ["src"]
 markers = [
-    # End-to-end tests of the gate scripts themselves. The gate's own pytest
-    # run (scripts/checks/quality.sh) deselects them: running the gate from
-    # inside a test of the gate would recurse.
-    "gate: end-to-end tests of the gate scripts (deselected by quality.sh)",
+    # End-to-end tests of the gate scripts themselves. The pre-push hook
+    # deselects them: running the gate from inside a test of the gate would
+    # recurse.
+    "gate: end-to-end tests of the gate scripts (deselected by the pre-push hook)",
 ]

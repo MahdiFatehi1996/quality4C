@@ -46,6 +46,23 @@ checks field autocompletes from observed names. If the name you expect does not
 appear, either the workflow has not run yet (go back to rollout order) or it
 was renamed.
 
+## Applied 2026-12-06
+
+The flip was done through the branch-protection API on `main`, with the names
+observed on PR #11's checks — the **job** names, as the warning above predicts:
+
+| Setting | Value |
+| --- | --- |
+| Required checks | `Quality gate`, `Build docs site`, `mutate` |
+| Required approvals | 1 |
+| Include administrators | off (admin bypass is deliberate) |
+| Force pushes / deletions | off |
+| Linear history | not required |
+
+Future name changes: renaming a workflow or its job changes the observed check
+name — update the required checks here and in the same PR, per the maintenance
+note below.
+
 ## Provisioning steps (GitHub UI)
 
 Open the repository on github.com/MahdiFatehi1996/quality4C →

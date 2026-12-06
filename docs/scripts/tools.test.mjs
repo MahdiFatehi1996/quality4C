@@ -77,6 +77,8 @@ test('buildTools generates one page per tool section of the README', () => {
     assert.match(crapPage, /^description: "crap4C is a tool\."$/m)
     assert.match(crapPage, /^### Run$/m)
     assert.match(crapPage, /bin\/crap4c/)
+    // Every entry links to Learn (reference.md: Reference to Learn).
+    assert.match(crapPage, /\[Learn\]\(\/learn\/\)/)
 
     // Each page carries only its own section.
     const dryPage = readFileSync(join(outDir, 'dry4C.md'), 'utf8')

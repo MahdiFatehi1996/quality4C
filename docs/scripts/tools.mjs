@@ -210,6 +210,12 @@ function transformBody(body) {
   return output.join('\n')
 }
 
+// Every entry links back to the concepts behind its tool (see links.md:
+// Reference to Learn). The generator emits the line so the link cannot be
+// dropped from the README section it wraps.
+const TOOL_PAGE_FOOTER =
+  'The concepts behind this tool — the snapshot, and how its measurements work — are taught in [Learn](/learn/).'
+
 function renderToolPage(tool) {
   const body = transformBody(tool.body)
   return [
@@ -221,6 +227,9 @@ function renderToolPage(tool) {
     `# ${tool.name}`,
     '',
     body.replace(/^\n+/, '').replace(/\s*$/, '\n'),
+    '',
+    TOOL_PAGE_FOOTER,
+    '',
   ].join('\n')
 }
 

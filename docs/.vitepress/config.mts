@@ -57,8 +57,15 @@ export default defineConfig({
   },
   themeConfig: {
     siteTitle: SITE_NAME,
-    nav: [...toolNav, { text: 'GitHub', link: repo }],
+    nav: [
+      { text: 'Quick start', link: '/guides/quick-start' },
+      ...toolNav,
+      { text: 'GitHub', link: repo },
+    ],
     sidebar: {
+      '/guides/': [{ text: 'Quick start', link: '/guides/quick-start' }, { text: 'Learn', link: '/learn/' }],
+      '/learn/': [{ text: 'Quick start', link: '/guides/quick-start' }, { text: 'Learn', link: '/learn/' }],
+      '/': [{ text: 'Quick start', link: '/guides/quick-start' }, { text: 'Learn', link: '/learn/' }],
       '/tools/': [{ text: 'Tools', link: '/tools/' }, ...toolNav],
     },
     search: { provider: 'local' },

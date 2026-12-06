@@ -7,6 +7,9 @@ hero:
   tagline: CRAP scores, structural duplication, and mutation testing for C projects — written to the snapshot layout [uml-viewer](https://github.com/unclebob/uml-viewer) reads.
   actions:
     - theme: brand
+      text: Quick start
+      link: /guides/quick-start
+    - theme: alt
       text: Browse the tools
       link: /tools/
     - theme: alt
@@ -33,29 +36,8 @@ snapshot layout [uml-viewer](https://github.com/unclebob/uml-viewer) reads, so
 one run of each gives CRAP, duplication, and mutation results on the same
 function keys.
 
-## Install
-
-Requires Python 3.11+. Install the distribution, or run a wrapper script and
-let the first run build a local `.venv`.
-
-```bash
-pip install -e ".[dev]"
-```
-
-## Run
-
-From the root of the C project you are analyzing:
-
-```bash
-/path/to/quality4C/bin/crap4c src
-/path/to/quality4C/bin/dry4c src
-/path/to/quality4C/bin/mutate4c src
-```
-
-Each tool skips test, generated, and build directories, and prints a report to
-stdout. mutate4C joins the CRAP snapshot for function names, namespaces, and
-spans, so run crap4C first when you want that alignment. The per-tool pages
-cover the full CLI.
+Install and run all three on your project with the [quick start](/guides/quick-start);
+[Learn](/learn/) teaches the concepts behind the reports in the order to learn them.
 
 Built from <SiteVersion />.
 

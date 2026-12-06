@@ -7,9 +7,11 @@ import {
   excludedRoutes,
   EXCLUDED_DIRS,
   expectedPages,
+  internalLinkProblems,
   missingRoutes,
   versionProblems,
 } from './check-build.mjs'
+import { SITE_BASE } from './site.mjs'
 
 function makeDist(files) {
   const distDir = mkdtempSync(join(tmpdir(), 'q4c-dist-'))
@@ -28,6 +30,8 @@ test('the expected site has one page per tool and no internal docs', () => {
   assert.deepEqual(pages, [
     'index.html',
     '404.html',
+    'guides/quick-start.html',
+    'learn/index.html',
     'tools/index.html',
     'tools/crap4C.html',
     'tools/dry4C.html',
@@ -42,6 +46,8 @@ test('missingRoutes reports absent pages', (t) => {
 
   assert.deepEqual(missingRoutes({ distDir }), [
     '404.html',
+    'guides/quick-start.html',
+    'learn/index.html',
     'tools/index.html',
     'tools/crap4C.html',
     'tools/dry4C.html',
@@ -111,4 +117,55 @@ test('versionProblems flags a literal undefined in the page', (t) => {
   assert.deepEqual(versionProblems({ distDir, version: 'v0.1.0', pages: ['tools/crap4C.html'] }), [
     'tools/crap4C.html: literal "undefined" in the built page',
   ])
+})
+
+
+test('internalLinkProblems passes on resolvable-only pages', (t) => {
+  const distDir = makeDist({
+    'index.html': `<a href="${SITE_BASE}guides/quick-start">quick start</a>`,
+    'guides/quick-start.html': '<p>ok</p>',
+  })
+  t.after(() => rmSync(distDir, { recursive: true, force: true }))
+
+  assert.deepEqual(internalLinkProblems({ distDir }), [])
+})
+
+test('internalLinkProblems reports links with no built page', (t) => {
+  const distDir = makeDist({
+    'index.html': `<a href="${SITE_BASE}guides/missing">broken</a>`,
+  })
+  t.after(() => rmSync(distDir, { recursive: true, force: true }))
+
+  const problems = internalLinkProblems({ distDir })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /index\.html: internal link .*guides\/missing has no built page/)
+})
+
+test('internalLinkProblems reports fragments with no anchor', (t) => {
+  const distDir = makeDist({
+    'index.html': `<a href="${SITE_BASE}learn/#no-such-anchor">learn</a>`,
+    'learn/index.html': '<h2 id="the-snapshot">The snapshot</h2>',
+  })
+  t.after(() => rmSync(distDir, { recursive: true, force: true }))
+
+  const problems = internalLinkProblems({ distDir })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /points at a missing anchor on learn\/index\.html/)
+})
+
+test('internalLinkProblems passes on resolvable links and anchors', (t) => {
+  const distDir = makeDist({
+    'index.html': [
+      `<a href="${SITE_BASE}guides/quick-start">quick start</a>`,
+      `<a href="${SITE_BASE}learn/#the-snapshot">snapshot</a>`,
+      `<a href="${SITE_BASE}tools/">tools</a>`,
+      `<a href="https://example.com">external</a>`,
+    ].join(''),
+    'guides/quick-start.html': '<p>ok</p>',
+    'learn/index.html': '<h2 id="the-snapshot">The snapshot</h2>',
+    'tools/index.html': '<p>tools</p>',
+  })
+  t.after(() => rmSync(distDir, { recursive: true, force: true }))
+
+  assert.deepEqual(internalLinkProblems({ distDir }), [])
 })

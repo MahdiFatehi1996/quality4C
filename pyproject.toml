@@ -22,6 +22,11 @@ dev = [
     "coverage>=7.6",
     "ruff>=0.17.6",
     "mypy>=2.4.1",
+    # The upstream tools the Python gate runs, pinned by commit (ADR 0003).
+    # crapper and dryer publish no releases, so the gate installs them from
+    # git at exactly the commits scripts/checks/quality.sh was verified with.
+    "crapper @ git+https://github.com/unclebob/crapper.git@fdd0c01387e4211c74b23c2cdd11c06d90883838",
+    "dryer @ git+https://github.com/unclebob/dryer.git@ad371d460854b937039410d2c3889a4da94a753a",
 ]
 
 [build-system]
@@ -48,3 +53,9 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = [
+    # End-to-end tests of the gate scripts themselves. The gate's own pytest
+    # run (scripts/checks/quality.sh) deselects them: running the gate from
+    # inside a test of the gate would recurse.
+    "gate: end-to-end tests of the gate scripts (deselected by quality.sh)",
+]

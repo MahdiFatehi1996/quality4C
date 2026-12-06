@@ -2,9 +2,11 @@
 # Install the repository's git hooks.
 #
 # The hooks are the quality gate: the pre-commit hook runs the fast Python
-# gate (ruff format --check, ruff check, mypy) before every commit. The
-# hook script is the real gate and needs no framework, so it is installed
-# as-is; .pre-commit-config.yaml only registers it for `pre-commit` users.
+# gate (ruff format --check, ruff check, mypy) before every commit, and the
+# pre-push hook runs the full-suite gate (pytest with coverage, crapper and
+# dryer) before every push. The hook scripts are the real gates and need no
+# framework, so they are installed as-is; .pre-commit-config.yaml only
+# registers them for `pre-commit` users.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +19,7 @@ fi
 HOOKS_DIR="$(git -C "$ROOT" rev-parse --git-path hooks)"
 mkdir -p "$HOOKS_DIR"
 
-for HOOK in pre-commit; do
+for HOOK in pre-commit pre-push; do
     SOURCE="$ROOT/scripts/hooks/$HOOK"
     TARGET="$HOOKS_DIR/$HOOK"
 
@@ -30,4 +32,5 @@ for HOOK in pre-commit; do
     chmod +x "$TARGET" 2>/dev/null || true
     echo "Installed $TARGET"
 done
-echo "The pre-commit hook now runs the Python gate before every commit."
+echo "The pre-commit hook now runs the Python gate before every commit, and"
+echo "the pre-push hook runs the quality gate before every push."

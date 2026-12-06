@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/MahdiFatehi1996/quality4C/compare/quality4c-v0.2.0...quality4c-v0.3.0) (2026-12-06)
+
+
+### Features
+
+* gate the repository with ruff, mypy, and pytest only ([449f7b3](https://github.com/MahdiFatehi1996/quality4C/commit/449f7b3f5a5852d3903e904c351c3e42e4ff6544))
+
+
+### Documentation
+
+* restructured README after the OMS one ([690ec0b](https://github.com/MahdiFatehi1996/quality4C/commit/690ec0b7fb4afe50a8c7711f5a69ba7de967bff4))
+
 ## [0.2.0](https://github.com/MahdiFatehi1996/quality4C/compare/quality4c-v0.1.0...quality4c-v0.2.0) (2026-12-06)
 
 

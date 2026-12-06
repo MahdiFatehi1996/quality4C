@@ -66,29 +66,24 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def seed(repo: Path, content: str, tracked: bool = True) -> Path:
-    """Write a Python module into the crap4C package tree."""
-    target = repo / "crap4C" / "src" / "crap4c" / "seeded.py"
+    """Write a Python module into the crap4c package tree."""
+    target = repo / "src" / "crap4c" / "seeded.py"
     target.write_text(content, encoding="utf-8", newline="\n")
     if tracked:
-        git(repo, "add", "crap4C/src/crap4c/seeded.py")
+        git(repo, "add", "src/crap4c/seeded.py")
     return target
 
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    """A scratch git repository mirroring the monorepo layout."""
+    """A scratch git repository mirroring the single-distribution layout."""
     repo = tmp_path / "repo"
     repo.mkdir()
     shutil.copytree(ROOT / "scripts", repo / "scripts")
     shutil.copy(ROOT / "pyproject.toml", repo / "pyproject.toml")
     shutil.copy(ROOT / ".pre-commit-config.yaml", repo / ".pre-commit-config.yaml")
-    for package in ("crap4C", "dry4C", "mutate4C"):
-        (repo / package / "src").mkdir(parents=True)
-        (repo / package / "tests").mkdir()
-    (repo / "crap4C" / "src" / "crap4c").mkdir()
-    (repo / "crap4C" / "src" / "crap4c" / "__init__.py").write_text(
-        "", encoding="utf-8", newline="\n"
-    )
+    (repo / "src" / "crap4c").mkdir(parents=True)
+    (repo / "src" / "crap4c" / "__init__.py").write_text("", encoding="utf-8", newline="\n")
     (repo / "tests").mkdir()
     assert git(repo, "init", "-q").returncode == 0
     assert git(repo, "config", "user.email", "qa@example.com").returncode == 0

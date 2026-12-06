@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import pytest
+
 from crap4c.cli import GitError, _changed_files, _positionals, _take, main, parse_args, run
 
 

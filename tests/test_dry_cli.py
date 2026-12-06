@@ -2,6 +2,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
 from dry4c.cli import (
     GitStatusError,
     _changed_files,

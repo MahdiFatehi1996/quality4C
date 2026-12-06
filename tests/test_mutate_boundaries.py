@@ -9,6 +9,7 @@ import subprocess
 from typing import Any
 
 import pytest
+
 from mutate4c.cli import _changed_files, parse_args, run, select_files
 from mutate4c.edn import dumps, loads
 from mutate4c.engine import mutate_file, scan_file

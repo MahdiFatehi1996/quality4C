@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+
 from mutate4c.functions import form_id, is_private, project_functions, sites_in_file
 from mutate4c.sites import apply_site, discover_raw
 

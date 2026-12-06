@@ -20,6 +20,13 @@ from crap4c.discover import (
 from crap4c.metrics import write_metrics
 from crap4c.report import format_report
 from crap4c.runners import run_coverage
+from quality4c.options import Spec, parse_arguments
+from quality4c.sources import (
+    SourceRules,
+    apply_filters,
+    positionals,
+    selected_files,
+)
 
 _SKIPPED_DIRS = ", ".join(sorted(SKIP_DIRS | TEST_DIRS | {"cmake-build-*"}))
 _TEST_PATTERNS = "test_*.c, *_test.c"
@@ -79,66 +86,61 @@ class Options:
     changed: bool = False
 
 
-def _take(args: list[str], index: int, option: str) -> str:
-    if index + 1 >= len(args) or not args[index + 1] or args[index + 1].startswith("-"):
-        raise ValueError(f"{option} requires a value")
-    return args[index + 1]
+def _usage_error(message: str) -> Options:
+    return Options(action="help", message=f"{message}\n\n{HELP}", exit_code=1)
+
+
+def _append_source(options: Options, value: str) -> None:
+    options.source_roots.append(value)
+
+
+def _set_root(options: Options, value: str) -> None:
+    options.project_root = Path(value)
+
+
+def _set_coverage_command(options: Options, value: str) -> None:
+    options.coverage_command = value
+
+
+def _set_threshold(options: Options, value: str) -> None:
+    try:
+        options.threshold = float(value)
+    except ValueError as exc:
+        raise ValueError("--threshold requires a number") from exc
+
+
+_VALUED = {
+    "-s": _append_source,
+    "--source-root": _append_source,
+    "--root": _set_root,
+    "--coverage-command": _set_coverage_command,
+    "--threshold": _set_threshold,
+}
+_FLAGS = {
+    "--no-coverage": ("no_coverage", True),
+    "--use-existing-coverage": ("use_existing_coverage", True),
+    "--changed": ("changed", True),
+}
+
+
+def _coverage_conflict(options: Options) -> Options | None:
+    if options.no_coverage and options.coverage_command:
+        return _usage_error("--no-coverage cannot be combined with --coverage-command")
+    return None
+
+
+_SPEC = Spec(
+    options=Options,
+    action="analyze",
+    help_text=HELP,
+    valued=_VALUED,
+    flags=_FLAGS,
+    check=_coverage_conflict,
+)
 
 
 def parse_args(argv: list[str] | None = None) -> Options:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if any(arg in {"-h", "--help"} for arg in args):
-        return Options(action="help", message=HELP, exit_code=0)
-    options = Options(action="analyze")
-    index = 0
-    try:
-        while index < len(args):
-            arg = args[index]
-            if arg in {"-s", "--source-root"}:
-                options.source_roots.append(_take(args, index, arg))
-                index += 2
-                continue
-            if arg == "--root":
-                options.project_root = Path(_take(args, index, arg))
-                index += 2
-                continue
-            if arg == "--coverage-command":
-                options.coverage_command = _take(args, index, arg)
-                index += 2
-                continue
-            if arg == "--threshold":
-                raw = _take(args, index, arg)
-                try:
-                    options.threshold = float(raw)
-                except ValueError as exc:
-                    raise ValueError("--threshold requires a number") from exc
-                index += 2
-                continue
-            if arg == "--no-coverage":
-                options.no_coverage = True
-                index += 1
-                continue
-            if arg == "--use-existing-coverage":
-                options.use_existing_coverage = True
-                index += 1
-                continue
-            if arg == "--changed":
-                options.changed = True
-                index += 1
-                continue
-            if arg.startswith("-"):
-                raise ValueError(f"Unknown option: {arg}")
-            options.positionals.append(arg)
-            index += 1
-    except ValueError as exc:
-        return Options(action="help", message=f"{exc}\n\n{HELP}", exit_code=1)
-    if options.no_coverage and options.coverage_command:
-        return Options(
-            action="help",
-            message=f"--no-coverage cannot be combined with --coverage-command\n\n{HELP}",
-            exit_code=1,
-        )
-    return options
+    return parse_arguments(_SPEC, argv)
 
 
 class GitError(Exception):
@@ -157,6 +159,17 @@ def _git(root: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
         text=True,
         encoding="utf-8",
     )
+
+
+def _named_files(status: str, top: Path, limit: Path) -> list[Path]:
+    found: list[Path] = []
+    for entry in status.split("\0"):
+        if len(entry) < 4:
+            continue
+        path = (top / entry[3:]).resolve()
+        if path.is_file() and path.is_relative_to(limit):
+            found.append(path)
+    return found
 
 
 def _changed_files(root: Path) -> list[Path]:
@@ -184,30 +197,7 @@ def _changed_files(root: Path) -> list[Path]:
     )
     if status.returncode != 0:
         raise GitError(status.returncode, status.stderr.strip() or "git status failed")
-    top = Path(top_result.stdout.strip())
-    limit = root.resolve()
-    found: list[Path] = []
-    for entry in status.stdout.split("\0"):
-        if len(entry) < 4:
-            continue
-        path = (top / entry[3:]).resolve()
-        if path.is_file() and path.is_relative_to(limit):
-            found.append(path)
-    return found
-
-
-def _positionals(root: Path, args: list[str]) -> tuple[list[Path], list[str]]:
-    existing: list[Path] = []
-    filters: list[str] = []
-    for arg in args:
-        candidate = Path(arg)
-        if not candidate.is_absolute():
-            candidate = root / arg
-        if candidate.exists():
-            existing.append(candidate.resolve())
-        else:
-            filters.append(arg)
-    return existing, filters
+    return _named_files(status.stdout, Path(top_result.stdout.strip()), root.resolve())
 
 
 def _changed_source(root: Path) -> list[Path]:
@@ -220,36 +210,17 @@ def _changed_source(root: Path) -> list[Path]:
     ]
 
 
-def _explicit_files(existing: list[Path]) -> list[Path]:
-    files: list[Path] = []
-    for path in existing:
-        if path.is_dir():
-            files.extend(iter_source_files([path]))
-        elif language_of(path) is not None:
-            files.append(path)
-    return files
-
-
-def _selected(options: Options, root: Path, existing: list[Path]) -> list[Path]:
-    if options.changed:
-        return _changed_source(root)
-    if options.source_roots:
-        return iter_source_files([(root / path).resolve() for path in options.source_roots])
-    if existing:
-        return _explicit_files(existing)
-    return iter_source_files([root])
-
-
-def _apply_filters(files: list[Path], filters: list[str]) -> list[Path]:
-    if not filters:
-        return files
-    return [path for path in files if any(item in path.as_posix() for item in filters)]
+_RULES = SourceRules(
+    language_of=language_of, iter_source_files=iter_source_files, changed_source=_changed_source
+)
 
 
 def select_files(options: Options) -> list[Path]:
     root = options.project_root.resolve()
-    existing, filters = _positionals(root, options.positionals)
-    files = _apply_filters(_selected(options, root, existing), filters)
+    existing, filters = positionals(root, options.positionals)
+    files = apply_filters(
+        selected_files(options.changed, options.source_roots, root, existing, _RULES), filters
+    )
     return sorted({path.resolve() for path in files}, key=lambda path: path.as_posix())
 
 

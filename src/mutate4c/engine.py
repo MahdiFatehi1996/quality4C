@@ -323,19 +323,32 @@ def scan_file(
         print(f"Skipping {file_key}: file is not UTF-8", file=sys.stderr)
         return ""
     _original, source = decoded
+    found = _sites(source, path, root, file_key, lines)
+    covered = _scan_coverage(found, covered_lines, ignore_coverage)
+    changed = _changed_forms(source, path, root, file_key)
+    return format_scan(file_key, found, changed, covered)
+
+
+def _sites(source, path: Path, root: Path, file_key: str, lines: set[int] | None):
     found = sites_in_file(source, path, root, file_key)
     if lines is not None:
         found = [site for site in found if site.line in lines]
-    covered = None
-    if not ignore_coverage and covered_lines is not None:
-        covered = _coverage_map(found, covered_lines, ignore_coverage)
+    return found
+
+
+def _scan_coverage(found, covered_lines: set[int] | None, ignore_coverage: bool):
+    if ignore_coverage or covered_lines is None:
+        return None
+    return _coverage_map(found, covered_lines, ignore_coverage)
+
+
+def _changed_forms(source, path: Path, root: Path, file_key: str) -> set[tuple[str, str]]:
     history = load_history(root, file_key)
     digests = form_digests(source, path, root)
-    changed = set()
-    if history.forms:
-        changed = {
-            key
-            for key, digest in digests.items()
-            if key not in history.forms or history.forms[key].digest != digest
-        }
-    return format_scan(file_key, found, changed, covered)
+    if not history.forms:
+        return set()
+    return {
+        key
+        for key, digest in digests.items()
+        if key not in history.forms or history.forms[key].digest != digest
+    }

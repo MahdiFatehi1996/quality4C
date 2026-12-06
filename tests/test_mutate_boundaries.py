@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from mutate4c.cli import _changed_files, parse_args, run, select_files
+from mutate4c.cli import parse_args, run, select_files
 from mutate4c.edn import dumps, loads
 from mutate4c.engine import mutate_file, scan_file
 from mutate4c.functions import (
@@ -37,6 +37,7 @@ from mutate4c.model import FormResult, Site
 from mutate4c.report import format_results, format_scan
 from mutate4c.runner import CommandResult
 from mutate4c.sites import _grammar
+from quality4c.sources import changed_files as _changed_files
 
 
 def _form(namespace, name, file_name, digest_text, killed=1, private=False, line=2):

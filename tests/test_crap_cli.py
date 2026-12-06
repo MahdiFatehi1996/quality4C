@@ -4,7 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from crap4c.cli import GitError, _changed_files, _positionals, _take, main, parse_args, run
+from crap4c.cli import GitError, _changed_files, main, parse_args, run
+from quality4c.options import take as _take
+from quality4c.sources import positionals as _positionals
 
 
 @pytest.fixture(autouse=True)

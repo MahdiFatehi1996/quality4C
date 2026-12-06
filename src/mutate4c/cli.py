@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,6 +12,8 @@ from mutate4c.crapper_link import ensure_crapper
 from mutate4c.engine import mutate_file, restore_backups, scan_file
 from mutate4c.report import format_results, format_site_log
 from mutate4c.runner import CommandRunner
+from quality4c.options import Spec, parse_arguments
+from quality4c.sources import GitStatusError, changed_files, positionals
 
 
 def _skipped_directory_text() -> str:
@@ -161,12 +161,6 @@ class Options:
     verbose: bool = False
 
 
-def _take(args: list[str], index: int, option: str) -> str:
-    if index + 1 >= len(args) or not args[index + 1] or args[index + 1].startswith("-"):
-        raise ValueError(f"{option} requires a value")
-    return args[index + 1]
-
-
 def _workers(value: str) -> int:
     try:
         count = int(value)
@@ -192,180 +186,109 @@ def _lines(value: str) -> set[int]:
     return found
 
 
-def parse_args(argv: list[str] | None = None) -> Options:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if any(arg in {"-h", "--help"} for arg in args):
-        return Options(action="help", message=HELP, exit_code=0)
-    options = Options(action="mutate")
-    index = 0
-    try:
-        while index < len(args):
-            arg = args[index]
-            if arg in {"-s", "--source-root"}:
-                options.source_roots.append(_take(args, index, arg))
-                index += 2
-                continue
-            if arg == "--root":
-                options.project_root = Path(_take(args, index, arg))
-                index += 2
-                continue
-            if arg == "--coverage-command":
-                options.coverage_command = _take(args, index, arg)
-                index += 2
-                continue
-            if arg == "--test-command":
-                options.test_command = _take(args, index, arg)
-                index += 2
-                continue
-            if arg == "--timeout-factor":
-                options.timeout_factor = float(_take(args, index, arg))
-                if options.timeout_factor <= 0:
-                    raise ValueError("--timeout-factor requires a positive number")
-                index += 2
-                continue
-            if arg == "--mutation-warning":
-                options.mutation_warning = int(_take(args, index, arg))
-                index += 2
-                continue
-            if arg == "--max-workers":
-                options.max_workers = _workers(_take(args, index, arg))
-                index += 2
-                continue
-            if arg == "--lines":
-                options.lines = _lines(_take(args, index, arg))
-                index += 2
-                continue
-            if arg == "--no-coverage":
-                options.no_coverage = True
-                index += 1
-                continue
-            if arg in {"--use-existing-coverage", "--reuse-coverage"}:
-                options.use_existing_coverage = True
-                index += 1
-                continue
-            if arg == "--changed":
-                options.changed = True
-                index += 1
-                continue
-            if arg == "--scan":
-                options.scan = True
-                index += 1
-                continue
-            if arg == "--mutate-all":
-                options.mutate_all = True
-                index += 1
-                continue
-            if arg == "--since-last-run":
-                options.since_last_run = True
-                index += 1
-                continue
-            if arg == "--verbose":
-                options.verbose = True
-                index += 1
-                continue
-            if arg.startswith("-"):
-                raise ValueError(f"Unknown option: {arg}")
-            options.positionals.append(arg)
-            index += 1
-    except ValueError as exc:
-        return Options(action="help", message=f"{exc}\n\n{HELP}", exit_code=1)
-    if options.mutate_all and options.since_last_run:
-        return Options(
-            action="help",
-            message=f"--mutate-all cannot be combined with --since-last-run\n\n{HELP}",
-            exit_code=1,
-        )
+def _usage_error(message: str) -> Options:
+    return Options(action="help", message=f"{message}\n\n{HELP}", exit_code=1)
+
+
+def _append_source(options: Options, value: str) -> None:
+    options.source_roots.append(value)
+
+
+def _set_root(options: Options, value: str) -> None:
+    options.project_root = Path(value)
+
+
+def _set_coverage_command(options: Options, value: str) -> None:
+    options.coverage_command = value
+
+
+def _set_test_command(options: Options, value: str) -> None:
+    options.test_command = value
+
+
+def _set_timeout_factor(options: Options, value: str) -> None:
+    options.timeout_factor = float(value)
+    if options.timeout_factor <= 0:
+        raise ValueError("--timeout-factor requires a positive number")
+
+
+def _set_mutation_warning(options: Options, value: str) -> None:
+    options.mutation_warning = int(value)
+
+
+def _set_max_workers(options: Options, value: str) -> None:
+    options.max_workers = _workers(value)
+
+
+def _set_lines(options: Options, value: str) -> None:
+    options.lines = _lines(value)
+
+
+_VALUED = {
+    "-s": _append_source,
+    "--source-root": _append_source,
+    "--root": _set_root,
+    "--coverage-command": _set_coverage_command,
+    "--test-command": _set_test_command,
+    "--timeout-factor": _set_timeout_factor,
+    "--mutation-warning": _set_mutation_warning,
+    "--max-workers": _set_max_workers,
+    "--lines": _set_lines,
+}
+_FLAGS = {
+    "--no-coverage": ("no_coverage", True),
+    "--use-existing-coverage": ("use_existing_coverage", True),
+    "--reuse-coverage": ("use_existing_coverage", True),
+    "--changed": ("changed", True),
+    "--scan": ("scan", True),
+    "--mutate-all": ("mutate_all", True),
+    "--since-last-run": ("since_last_run", True),
+    "--verbose": ("verbose", True),
+}
+
+
+def _coverage_conflict(options: Options) -> Options | None:
     if options.no_coverage and options.coverage_command:
-        return Options(
-            action="help",
-            message=f"--no-coverage cannot be combined with --coverage-command\n\n{HELP}",
-            exit_code=1,
-        )
+        return _usage_error("--no-coverage cannot be combined with --coverage-command")
+    return None
+
+
+def _mutate_conflicts(options: Options) -> Options | None:
+    if options.mutate_all and options.since_last_run:
+        return _usage_error("--mutate-all cannot be combined with --since-last-run")
     if options.scan and options.mutate_all:
-        return Options(
-            action="help",
-            message=f"--scan cannot be combined with --mutate-all\n\n{HELP}",
-            exit_code=1,
-        )
+        return _usage_error("--scan cannot be combined with --mutate-all")
     if options.scan and options.max_workers is not None:
-        return Options(
-            action="help",
-            message=f"--scan cannot be combined with --max-workers\n\n{HELP}",
-            exit_code=1,
-        )
-    return options
+        return _usage_error("--scan cannot be combined with --max-workers")
+    return None
 
 
-class GitStatusError(Exception):
-    """git status could not be read. `code` is git's own status."""
-
-    def __init__(self, code: int, message: str):
-        super().__init__(message)
-        self.code = code
-        self.message = message
+def _usage_conflicts(options: Options) -> Options | None:
+    conflict = _mutate_conflicts(options)
+    if conflict is not None:
+        return conflict
+    return _coverage_conflict(options)
 
 
-def _git(root: Path, *args: str) -> bytes:
-    result = subprocess.run(
-        ["git", "-C", os.fspath(root), *args],
-        capture_output=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        message = os.fsdecode(result.stderr).strip() or "git status failed"
-        raise GitStatusError(result.returncode, message)
-    return result.stdout
+_SPEC = Spec(
+    options=Options,
+    action="mutate",
+    help_text=HELP,
+    valued=_VALUED,
+    flags=_FLAGS,
+    check=_usage_conflicts,
+)
 
 
-def _changed_files(root: Path) -> list[Path]:
-    """Added and modified files under `root`, as paths from the repo root.
-
-    `-z` keeps spaces and non-ASCII names intact. A missing path, including a
-    deletion, is left out. A rename is the new file only.
-    """
-
-    toplevel = Path(os.fsdecode(_git(root, "rev-parse", "--show-toplevel")).strip())
-    status = _git(
-        root,
-        "status",
-        "--porcelain",
-        "-z",
-        "--no-renames",
-        "--untracked-files=all",
-        "--",
-        ".",
-    )
-    root_resolved = root.resolve()
-    found: list[Path] = []
-    for entry in status.split(b"\0"):
-        if len(entry) <= 3:
-            continue
-        path = (toplevel / os.fsdecode(entry[3:])).resolve()
-        if not path.is_file() or not path.is_relative_to(root_resolved):
-            continue
-        found.append(path)
-    return found
-
-
-def _positionals(root: Path, args: list[str]) -> tuple[list[Path], list[str]]:
-    existing: list[Path] = []
-    filters: list[str] = []
-    for arg in args:
-        candidate = Path(arg)
-        if not candidate.is_absolute():
-            candidate = root / arg
-        if candidate.exists():
-            existing.append(candidate.resolve())
-        else:
-            filters.append(arg)
-    return existing, filters
+def parse_args(argv: list[str] | None = None) -> Options:
+    return parse_arguments(_SPEC, argv)
 
 
 def _changed_sources(root: Path, crapper) -> list[Path]:
     skip = set(crapper.discover.SKIP_DIRS) | set(crapper.discover.TEST_DIRS)
     root_resolved = root.resolve()
     files = []
-    for path in _changed_files(root):
+    for path in changed_files(root):
         relative = path.relative_to(root_resolved)
         if any(part in skip or crapper.discover.skipped_dir(part) for part in relative.parts):
             continue
@@ -430,11 +353,29 @@ def _inside_root(files: list[Path], root: Path) -> list[Path]:
 def select_files(options: Options) -> list[Path]:
     crapper = ensure_crapper()
     root = options.project_root.resolve()
-    existing, filters = _positionals(root, options.positionals)
+    existing, filters = positionals(root, options.positionals)
     files = _choose_files(options, root, existing, crapper)
     return sorted(
         set(_inside_root(_matching(files, filters), root)), key=lambda item: item.as_posix()
     )
+
+
+def _command_tail(result) -> int:
+    tail = "\n".join(result.output.splitlines()[-20:])
+    if tail:
+        print(tail, file=sys.stderr)
+    return result.code
+
+
+def _run_coverage_command(command: str, options: Options, root: Path) -> int:
+    result = CommandRunner(verbose=options.verbose).run(command, root, None)
+    if result.code == 0:
+        return 0
+    print(
+        f"Coverage command exited {result.code}. Reports already on disk will not be read.",
+        file=sys.stderr,
+    )
+    return _command_tail(result)
 
 
 def _prepare_coverage(options: Options, root: Path, files: list[Path]) -> int:
@@ -447,17 +388,7 @@ def _prepare_coverage(options: Options, root: Path, files: list[Path]) -> int:
     if options.no_coverage or options.use_existing_coverage or options.scan:
         return 0
     if options.coverage_command:
-        result = CommandRunner(verbose=options.verbose).run(options.coverage_command, root, None)
-        if result.code != 0:
-            print(
-                f"Coverage command exited {result.code}. Reports already on disk will not be read.",
-                file=sys.stderr,
-            )
-            tail = "\n".join(result.output.splitlines()[-20:])
-            if tail:
-                print(tail, file=sys.stderr)
-            return result.code
-        return 0
+        return _run_coverage_command(options.coverage_command, options, root)
     crapper = ensure_crapper()
     code = crapper.runners.run_coverage(root, files, None)
     if isinstance(code, int) and code != 0:

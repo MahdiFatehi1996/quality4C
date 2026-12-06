@@ -4,8 +4,6 @@ from pathlib import Path
 import pytest
 
 from dry4c.cli import (
-    GitStatusError,
-    _changed_files,
     _count,
     _tracked_source,
     main,
@@ -14,6 +12,8 @@ from dry4c.cli import (
     select_files,
 )
 from dry4c.discover import is_test_file, iter_source_files, language_of
+from quality4c.sources import GitStatusError
+from quality4c.sources import changed_files as _changed_files
 
 LEFT = (
     "int alpha(int *values, int count) {\n"
@@ -309,7 +309,7 @@ def test_an_empty_git_error_uses_the_fallback_text(monkeypatch, tmp_path):
     def fail(args, **kwargs):
         return subprocess.CompletedProcess(args, 128, b"", b"   \n")
 
-    monkeypatch.setattr("dry4c.cli.subprocess.run", fail)
+    monkeypatch.setattr("quality4c.sources.subprocess.run", fail)
     with pytest.raises(GitStatusError, match="git status failed") as caught:
         _changed_files(tmp_path)
     assert caught.value.code == 128

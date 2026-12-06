@@ -195,28 +195,36 @@ class _Reader:
             raise ValueError("empty keyword")
         return self.text[start : self.index]
 
-    def _atom(self):
+    def _token(self) -> str:
         start = self.index
         while self.index < self.length and _symbol_char(self.text[self.index]):
             self.index += 1
-        token = self.text[start : self.index]
+        return self.text[start : self.index]
+
+    def _atom(self):
+        token = self._token()
         if token == "":
             raise ValueError(f"unexpected character {self._peek()!r}")
-        if token == "nil":
-            return None
-        if token == "true":
-            return True
-        if token == "false":
-            return False
-        if re.fullmatch(r"-?\d+", token):
-            return int(token)
-        if re.fullmatch(r"-?\d+\.\d+", token):
-            return float(token)
-        return token
+        return _atom_value(token)
 
 
 def _symbol_char(ch: str) -> bool:
     return ch not in ' \t\r\n,{}[]()"\\;'
+
+
+def _atom_value(token: str):
+    """The EDN scalar a bare token stands for; unknown tokens stay strings."""
+    if token == "nil":
+        return None
+    if token == "true":
+        return True
+    if token == "false":
+        return False
+    if re.fullmatch(r"-?\d+", token):
+        return int(token)
+    if re.fullmatch(r"-?\d+\.\d+", token):
+        return float(token)
+    return token
 
 
 def _maps(value):

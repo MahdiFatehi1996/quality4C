@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,6 +9,15 @@ from pathlib import Path
 from dry4c.discover import SKIP_DIRS, TEST_DIRS, is_test_file, iter_source_files, language_of
 from dry4c.report import format_text, render_edn, write_metrics
 from dry4c.scan import find_duplicates, scan_files
+from quality4c.options import Spec, parse_arguments
+from quality4c.sources import (
+    GitStatusError,
+    SourceRules,
+    apply_filters,
+    changed_files,
+    positionals,
+    selected_files,
+)
 
 
 def _skipped_directory_text() -> str:
@@ -82,12 +89,6 @@ class Options:
     changed: bool = False
 
 
-def _take(args: list[str], index: int, option: str) -> str:
-    if index + 1 >= len(args) or not args[index + 1] or args[index + 1].startswith("-"):
-        raise ValueError(f"{option} requires a value")
-    return args[index + 1]
-
-
 def _number(value: str, option: str) -> float:
     try:
         return float(value)
@@ -109,129 +110,68 @@ def _usage_error(message: str) -> Options:
     return Options(action="help", message=f"{message}\n\n{HELP}", exit_code=1)
 
 
-def parse_args(argv: list[str] | None = None) -> Options:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if any(arg in {"-h", "--help"} for arg in args):
-        return Options(action="help", message=HELP, exit_code=0)
-    options = Options(action="scan")
-    index = 0
-    try:
-        while index < len(args):
-            arg = args[index]
-            if arg in {"-s", "--source-root"}:
-                options.source_roots.append(_take(args, index, arg))
-                index += 2
-                continue
-            if arg == "--root":
-                options.project_root = Path(_take(args, index, arg))
-                index += 2
-                continue
-            if arg == "--threshold":
-                options.threshold = _number(_take(args, index, arg), arg)
-                index += 2
-                continue
-            if arg == "--min-lines":
-                options.min_lines = _count(_take(args, index, arg), arg)
-                index += 2
-                continue
-            if arg == "--min-nodes":
-                options.min_nodes = _count(_take(args, index, arg), arg)
-                index += 2
-                continue
-            if arg == "--format":
-                options.format = _take(args, index, arg)
-                index += 2
-                continue
-            if arg == "--edn":
-                options.format = "edn"
-                index += 1
-                continue
-            if arg == "--text":
-                options.format = "text"
-                index += 1
-                continue
-            if arg == "--changed":
-                options.changed = True
-                index += 1
-                continue
-            if arg.startswith("-"):
-                raise ValueError(f"Unknown option: {arg}")
-            options.positionals.append(arg)
-            index += 1
-    except ValueError as exc:
-        return _usage_error(str(exc))
+def _append_source(options: Options, value: str) -> None:
+    options.source_roots.append(value)
+
+
+def _set_root(options: Options, value: str) -> None:
+    options.project_root = Path(value)
+
+
+def _set_threshold(options: Options, value: str) -> None:
+    options.threshold = _number(value, "--threshold")
+
+
+def _set_min_lines(options: Options, value: str) -> None:
+    options.min_lines = _count(value, "--min-lines")
+
+
+def _set_min_nodes(options: Options, value: str) -> None:
+    options.min_nodes = _count(value, "--min-nodes")
+
+
+def _set_format(options: Options, value: str) -> None:
+    options.format = value
+
+
+_VALUED = {
+    "-s": _append_source,
+    "--source-root": _append_source,
+    "--root": _set_root,
+    "--threshold": _set_threshold,
+    "--min-lines": _set_min_lines,
+    "--min-nodes": _set_min_nodes,
+    "--format": _set_format,
+}
+_FLAGS = {
+    "--edn": ("format", "edn"),
+    "--text": ("format", "text"),
+    "--changed": ("changed", True),
+}
+
+
+def _format_conflict(options: Options) -> Options | None:
     if options.format not in {"text", "edn"}:
         return Options(
             action="format",
             message=f"Unknown format: {options.format}\n",
             exit_code=2,
         )
-    return options
+    return None
 
 
-class GitStatusError(Exception):
-    """git status could not be read. `code` is git's own status."""
-
-    def __init__(self, code: int, message: str):
-        super().__init__(message)
-        self.code = code
-        self.message = message
-
-
-def _git(root: Path, *args: str) -> bytes:
-    result = subprocess.run(
-        ["git", "-C", os.fspath(root), *args],
-        capture_output=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        message = os.fsdecode(result.stderr).strip() or "git status failed"
-        raise GitStatusError(result.returncode, message)
-    return result.stdout
+_SPEC = Spec(
+    options=Options,
+    action="scan",
+    help_text=HELP,
+    valued=_VALUED,
+    flags=_FLAGS,
+    check=_format_conflict,
+)
 
 
-def _changed_files(root: Path) -> list[Path]:
-    """Added and modified files under `root`, as paths from the repo root.
-
-    `-z` keeps spaces and non-ASCII names intact. A missing path, including a
-    deletion, is left out. A rename is the new file only.
-    """
-
-    toplevel = Path(os.fsdecode(_git(root, "rev-parse", "--show-toplevel")).strip())
-    status = _git(
-        root,
-        "status",
-        "--porcelain",
-        "-z",
-        "--no-renames",
-        "--untracked-files=all",
-        "--",
-        ".",
-    )
-    root_resolved = root.resolve()
-    found: list[Path] = []
-    for entry in status.split(b"\0"):
-        if len(entry) <= 3:
-            continue
-        path = (toplevel / os.fsdecode(entry[3:])).resolve()
-        if not path.is_file() or not path.is_relative_to(root_resolved):
-            continue
-        found.append(path)
-    return found
-
-
-def _positionals(root: Path, args: list[str]) -> tuple[list[Path], list[str]]:
-    existing: list[Path] = []
-    filters: list[str] = []
-    for arg in args:
-        candidate = Path(arg)
-        if not candidate.is_absolute():
-            candidate = root / arg
-        if candidate.exists():
-            existing.append(candidate.resolve())
-        else:
-            filters.append(arg)
-    return existing, filters
+def parse_args(argv: list[str] | None = None) -> Options:
+    return parse_arguments(_SPEC, argv)
 
 
 def _tracked_source(path: Path, root: Path | None = None) -> bool:
@@ -249,52 +189,42 @@ def _tracked_source(path: Path, root: Path | None = None) -> bool:
 
 
 def _changed_source(root: Path) -> list[Path]:
-    return [path for path in _changed_files(root) if _tracked_source(path, root)]
+    return [path for path in changed_files(root) if _tracked_source(path, root)]
 
 
-def _explicit_files(existing: list[Path]) -> list[Path]:
-    files: list[Path] = []
-    for path in existing:
-        if path.is_dir():
-            files.extend(iter_source_files([path]))
-        elif language_of(path) is not None:
-            files.append(path)
-    return files
-
-
-def _selected(options: Options, root: Path, existing: list[Path]) -> list[Path]:
-    if options.changed:
-        return _changed_source(root)
-    if options.source_roots:
-        return iter_source_files([(root / path).resolve() for path in options.source_roots])
-    if existing:
-        return _explicit_files(existing)
-    return iter_source_files([root])
-
-
-def _apply_filters(files: list[Path], filters: list[str]) -> list[Path]:
-    if not filters:
-        return files
-    return [path for path in files if any(item in path.as_posix() for item in filters)]
+_RULES = SourceRules(
+    language_of=language_of, iter_source_files=iter_source_files, changed_source=_changed_source
+)
 
 
 def select_files(options: Options) -> list[Path]:
     root = options.project_root.resolve()
-    existing, filters = _positionals(root, options.positionals)
-    files = _apply_filters(_selected(options, root, existing), filters)
+    existing, filters = positionals(root, options.positionals)
+    files = apply_filters(
+        selected_files(options.changed, options.source_roots, root, existing, _RULES), filters
+    )
     return sorted({path.resolve() for path in files}, key=lambda path: path.as_posix())
 
 
-def run(argv: list[str] | None = None) -> int:
-    options = parse_args(argv)
-    if options.action == "help":
-        stream = sys.stdout if options.exit_code == 0 else sys.stderr
-        print(options.message, file=stream, end="" if options.message.endswith("\n") else "\n")
-        return options.exit_code
-    if options.action == "format":
-        print(options.message, file=sys.stderr, end="")
-        return options.exit_code
+def _print_help(options: Options) -> int:
+    stream = sys.stdout if options.exit_code == 0 else sys.stderr
+    print(options.message, file=stream, end="" if options.message.endswith("\n") else "\n")
+    return options.exit_code
 
+
+def _report(options: Options, root: Path, files: list[Path]) -> int:
+    entries, warnings = scan_files(files, root, options.min_lines, options.min_nodes)
+    for warning in warnings:
+        print(f"dry4c: {warning}", file=sys.stderr)
+    candidates = find_duplicates(entries, options.threshold)
+    metrics = write_metrics(candidates, root)
+    report = render_edn(candidates) if options.format == "edn" else format_text(candidates)
+    print(report, end="")
+    print(f"Wrote {metrics}", file=sys.stderr)
+    return 0
+
+
+def _scan(options: Options) -> int:
     root = options.project_root.resolve()
     try:
         files = select_files(options)
@@ -304,18 +234,17 @@ def run(argv: list[str] | None = None) -> int:
     if not files:
         print("No source files to analyze.")
         return 0
+    return _report(options, root, files)
 
-    entries, warnings = scan_files(files, root, options.min_lines, options.min_nodes)
-    for warning in warnings:
-        print(f"dry4c: {warning}", file=sys.stderr)
-    candidates = find_duplicates(entries, options.threshold)
-    metrics = write_metrics(candidates, root)
-    if options.format == "edn":
-        print(render_edn(candidates), end="")
-    else:
-        print(format_text(candidates), end="")
-    print(f"Wrote {metrics}", file=sys.stderr)
-    return 0
+
+def run(argv: list[str] | None = None) -> int:
+    options = parse_args(argv)
+    if options.action == "help":
+        return _print_help(options)
+    if options.action == "format":
+        print(options.message, file=sys.stderr, end="")
+        return options.exit_code
+    return _scan(options)
 
 
 def main(argv: list[str] | None = None) -> None:

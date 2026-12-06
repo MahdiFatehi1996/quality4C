@@ -6,7 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { join, posix, sep } from 'node:path'
+import { join } from 'node:path'
 import { sourceUrl } from './site.mjs'
 
 export class ToolDocsError extends Error {
@@ -18,30 +18,21 @@ export class ToolDocsError extends Error {
 }
 
 /**
- * One page per tool. The page content is the tool package's own README, so
- * the site cannot drift from the shipped documentation. `heading` is the
- * required title heading; a README that loses it fails the build.
- *
- * The suite README has no per-tool sections; each tool documents itself in
- * its package README, and that README heading is the no-drift anchor.
+ * One page per tool. The page content is the tool's section of the root
+ * README, so the site cannot drift from the shipped documentation. A tool
+ * section is a `## <name>` heading and everything up to the next heading;
+ * the heading is required — a README that loses it fails the build.
  */
-export const TOOLS = [
-  { name: 'crap4C', dir: 'crap4C' },
-  { name: 'dry4C', dir: 'dry4C' },
-  { name: 'mutate4C', dir: 'mutate4C' },
-]
+export const TOOLS = [{ name: 'crap4C' }, { name: 'dry4C' }, { name: 'mutate4C' }]
 
-export const REQUIRED_TOOL_HEADINGS = TOOLS.map((tool) => `# ${tool.name} `)
+export const REQUIRED_TOOL_HEADINGS = TOOLS.map((tool) => `## ${tool.name}`)
 
 export function toolRoute(tool) {
   return `/tools/${tool.name}`
 }
 
 export function repoToolPaths(repoRoot) {
-  return {
-    repoRoot,
-    readmes: TOOLS.map((tool) => join(repoRoot, tool.dir, 'README.md')),
-  }
+  return { readmePath: join(repoRoot, 'README.md') }
 }
 
 function normalizeNewlines(text) {
@@ -54,59 +45,65 @@ function firstSentence(paragraph) {
   return end === -1 ? flat : flat.slice(0, end + 1)
 }
 
-function readTool(readmePath, tool) {
+const SECTION = /^##\s+(.+?)\s*$/
+
+export function readTools({ readmePath }) {
   let source
   try {
     source = readFileSync(readmePath, 'utf8')
   } catch (error) {
     if (error.code === 'ENOENT') {
-      return { problem: { source: readmePath, reason: 'missing README' } }
+      throw new ToolDocsError([{ source: readmePath, reason: 'missing README' }])
     }
     throw error
   }
 
   const lines = normalizeNewlines(source).split('\n')
-  const title = /^#\s+(.+?)\s*$/.exec(lines[0] ?? '')
-  if (!title || title[1] !== tool.name) {
-    return {
-      problem: {
-        source: readmePath,
-        reason: `required heading "# ${tool.name}" is missing (found "${lines[0]}")`,
-      },
+  const sections = new Map()
+  let current = null
+  for (const line of lines) {
+    const heading = SECTION.exec(line)
+    if (heading) {
+      current = []
+      sections.set(heading[1], current)
+    } else if (current) {
+      current.push(line)
     }
-  }
-
-  const body = lines.slice(1)
-  const paragraphStart = body.findIndex((line) => line.trim() !== '')
-  if (paragraphStart === -1) {
-    return {
-      problem: { source: readmePath, reason: 'no content after the title heading' },
-    }
-  }
-  const paragraphEnd = body.findIndex(
-    (line, index) => index >= paragraphStart && line.trim() === '',
-  )
-  const paragraph = body.slice(
-    paragraphStart,
-    paragraphEnd === -1 ? body.length : paragraphEnd,
-  )
-
-  return { body: body.join('\n'), description: firstSentence(paragraph.join('\n')) }
-}
-
-export function readTools({ readmes }) {
-  if (readmes.length !== TOOLS.length) {
-    throw new ToolDocsError([
-      { source: 'repo', reason: `expected ${TOOLS.length} tool READMEs, got ${readmes.length}` },
-    ])
   }
 
   const problems = []
   const tools = []
-  for (const [index, tool] of TOOLS.entries()) {
-    const read = readTool(readmes[index], tool)
-    if (read.problem) problems.push(read.problem)
-    else tools.push({ ...tool, body: read.body, description: read.description })
+  for (const tool of TOOLS) {
+    const body = sections.get(tool.name)
+    if (!body) {
+      problems.push({
+        source: readmePath,
+        reason: `required heading "${REQUIRED_TOOL_HEADINGS[TOOLS.indexOf(tool)]}" is missing`,
+      })
+      continue
+    }
+
+    const paragraphStart = body.findIndex((line) => line.trim() !== '')
+    if (paragraphStart === -1) {
+      problems.push({
+        source: readmePath,
+        reason: `section "${tool.name}" has no content`,
+      })
+      continue
+    }
+    const paragraphEnd = body.findIndex(
+      (line, index) => index >= paragraphStart && line.trim() === '',
+    )
+    const paragraph = body.slice(
+      paragraphStart,
+      paragraphEnd === -1 ? body.length : paragraphEnd,
+    )
+
+    tools.push({
+      ...tool,
+      body: body.join('\n'),
+      description: firstSentence(paragraph.join('\n')),
+    })
   }
 
   if (problems.length > 0) throw new ToolDocsError(problems)
@@ -121,42 +118,33 @@ function escapeText(text) {
 const FOREIGN_LINK = /^(https?:|mailto:|#|\/)/
 
 /**
- * Map a link target relative to a tool README to either another tool's page
- * (a sibling package reference, e.g. `../crap4C` from mutate4C) or the file's
- * URL on GitHub, so generated pages have no broken relative links.
+ * Map a link target relative to the repository README to its URL on GitHub,
+ * so generated pages have no broken relative links.
  */
-function rewriteTarget(target, tool, tools) {
+function rewriteTarget(target) {
   const hash = target.indexOf('#')
   const path = hash === -1 ? target : target.slice(0, hash)
   const fragment = hash === -1 ? '' : target.slice(hash)
 
   const relative = path.startsWith('./') ? path.slice(2) : path
-  const repoPath = posix.normalize(posix.join(tool.dir.split(sep).join('/'), relative))
-
-  const sibling = tools.find(
-    (other) =>
-      other !== tool &&
-      (repoPath === other.dir || repoPath === `${other.dir}/README.md`),
-  )
-  if (sibling) return `${toolRoute(sibling)}${fragment}`
-  return `${sourceUrl(repoPath)}${fragment}`
+  return `${sourceUrl(relative)}${fragment}`
 }
 
-function transformText(text, tool, tools) {
+function transformText(text) {
   return escapeText(text).replace(
     /\[([^\]]*)\]\((?!https?:|mailto:|#|\/)([^)\s]+)\)/g,
-    (_match, label, target) => `[${label}](${rewriteTarget(target, tool, tools)})`,
+    (_match, label, target) => `[${label}](${rewriteTarget(target)})`,
   )
 }
 
-function transformInline(line, tool, tools) {
+function transformInline(line) {
   let output = ''
   let index = 0
   while (index < line.length) {
     if (line[index] !== '`') {
       const next = line.indexOf('`', index)
       const end = next === -1 ? line.length : next
-      output += transformText(line.slice(index, end), tool, tools)
+      output += transformText(line.slice(index, end))
       index = end
       continue
     }
@@ -189,7 +177,7 @@ function transformInline(line, tool, tools) {
   return output
 }
 
-function transformBody(body, tool, tools) {
+function transformBody(body) {
   const output = []
   let fence = null
   for (const line of normalizeNewlines(body).split('\n')) {
@@ -216,14 +204,14 @@ function transformBody(body, tool, tools) {
       }
       output.push(line)
     } else {
-      output.push(transformInline(line, tool, tools))
+      output.push(transformInline(line))
     }
   }
   return output.join('\n')
 }
 
-function renderToolPage(tool, tools) {
-  const body = transformBody(tool.body, tool, tools)
+function renderToolPage(tool) {
+  const body = transformBody(tool.body)
   return [
     '---',
     `title: ${tool.name}`,
@@ -240,12 +228,12 @@ function renderToolsIndex(tools) {
   const lines = [
     '---',
     'title: Tools',
-    'description: One page per quality4C tool, generated from its package README.',
+    'description: One page per quality4C tool, generated from its section of the repository README.',
     '---',
     '',
     '# Tools',
     '',
-    'One page per tool. Each page is generated from the tool package\'s own README, so it cannot drift from the shipped documentation.',
+    'One page per tool. Each page is generated from the tool\'s section of the repository README, so it cannot drift from the shipped documentation.',
     '',
   ]
   for (const tool of tools) {
@@ -254,13 +242,13 @@ function renderToolsIndex(tools) {
   return lines.join('\n')
 }
 
-export function buildTools({ readmes, outDir }) {
-  const tools = readTools({ readmes })
+export function buildTools({ readmePath, outDir }) {
+  const tools = readTools({ readmePath })
 
   const pages = new Map()
   pages.set('index.md', renderToolsIndex(tools))
   for (const tool of tools) {
-    pages.set(`${tool.name}.md`, renderToolPage(tool, tools))
+    pages.set(`${tool.name}.md`, renderToolPage(tool))
   }
 
   mkdirSync(outDir, { recursive: true })

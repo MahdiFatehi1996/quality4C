@@ -28,20 +28,18 @@ features:
 
 ## The suite
 
-The tools are independent Python packages, each with its own README, ADRs, and
-tests. They agree on the snapshot layout
-[uml-viewer](https://github.com/unclebob/uml-viewer) reads, so one run of each
-gives CRAP, duplication, and mutation results on the same function keys.
+The three tools are entry points of one Python distribution. They agree on the
+snapshot layout [uml-viewer](https://github.com/unclebob/uml-viewer) reads, so
+one run of each gives CRAP, duplication, and mutation results on the same
+function keys.
 
 ## Install
 
-Requires Python 3.11+. Install a tool, or run its wrapper script and let the
-first run build a local `.venv`.
+Requires Python 3.11+. Install the distribution, or run a wrapper script and
+let the first run build a local `.venv`.
 
 ```bash
-cd crap4C && pip install -e ".[dev]"
-cd dry4C && pip install -e ".[dev]"
-cd mutate4C && pip install -e ".[dev]"
+pip install -e ".[dev]"
 ```
 
 ## Run
@@ -49,9 +47,9 @@ cd mutate4C && pip install -e ".[dev]"
 From the root of the C project you are analyzing:
 
 ```bash
-/path/to/quality4C/crap4C/crap4c src
-/path/to/quality4C/dry4C/dry4c src
-/path/to/quality4C/mutate4C/mutate4c src
+/path/to/quality4C/bin/crap4c src
+/path/to/quality4C/bin/dry4c src
+/path/to/quality4C/bin/mutate4c src
 ```
 
 Each tool skips test, generated, and build directories, and prints a report to

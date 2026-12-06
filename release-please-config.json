@@ -1,0 +1,10 @@
+{
+  "release-type": "python",
+  "include-v-in-tag": true,
+  "packages": {
+    ".": {
+      "package-name": "quality4c",
+      "initial-version": "0.1.0"
+    }
+  }
+}

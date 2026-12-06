@@ -1,0 +1,17 @@
+{
+  "name": "quality4c-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/build-tools.mjs",
+    "dev": "vitepress dev",
+    "prebuild": "node scripts/build-tools.mjs",
+    "build": "vitepress build",
+    "postbuild": "node scripts/check-build.mjs",
+    "preview": "vitepress preview",
+    "test": "node --test scripts/tools.test.mjs scripts/version.test.mjs scripts/build.test.mjs"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

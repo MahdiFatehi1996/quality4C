@@ -59,20 +59,8 @@ DEFAULT_CATEGORY = "pending"
 # the constraint is still true. Everything else survives as a decision
 # record or fails the audit.
 CONTRACT_PATTERNS = (
-    r"^Exit[- ]code contract",
-    r"^Mutator exit codes:",
-    r"^# Exit-code contract",
-    r"mutator --help",
-    r"crapper looks existing coverage up",
-    r"MUTATOR environment variable replaces",
-    r"DRYER environment variable replaces",
-    r"Test seam:",
-    r"workflow name .Gate. is a contract",
     r"Registry for .pre-commit. users",
-    r"^\$1 is the caller",
-    r"^\$1 is the caller's log tag",
     r"No shebang: this file is sourced",
-    r"The MUTATOR environment variable",
     r"required heading|REQUIRED_TOOL_HEADINGS",
     r"is a contract",
 )

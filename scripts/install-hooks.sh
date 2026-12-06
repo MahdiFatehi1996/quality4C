@@ -3,8 +3,7 @@
 #
 # The hooks are the quality gate: the pre-commit hook runs the fast Python
 # gate (ruff format --check, ruff check, mypy) before every commit, and the
-# pre-push hook runs the full-suite gate (pytest with coverage, crapper and
-# dryer) before every push. The hook scripts are the real gates and need no
+# pre-push hook runs the whole test suite before every push. The hook scripts are the real gates and need no
 # framework, so they are installed as-is; .pre-commit-config.yaml registers
 # those same scripts for `pre-commit` framework users.
 set -u

@@ -12,7 +12,7 @@ repos:
         always_run: true
         stages: [pre-commit]
       - id: python-quality-gate
-        name: python quality gate (pytest with coverage, crapper, dryer)
+        name: python quality gate (test suite)
         entry: bash scripts/hooks/pre-push
         language: system
         pass_filenames: false

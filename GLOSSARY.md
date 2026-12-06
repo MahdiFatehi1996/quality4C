@@ -17,16 +17,12 @@ The checks that must pass before a change lands: local pre-commit and pre-push h
 _Avoid_: test suite, hook
 
 **Python gate**:
-The **quality gate** applied to quality4C's own Python source: upstream **crapper**, **dryer**, and **mutator** measure it, ruff and mypy cover style and types.
+The **quality gate** applied to quality4C's own Python source: ruff covers formatting and lint, mypy covers types, and the test suite runs before every push.
 _Avoid_: self-test, dogfooding
 
-**Upstream tools**:
-crapper, dryer, and mutator from Uncle Bob's repositories; they compute CRAP, structural duplication, and mutation survival for many languages, including Python, and write the same snapshot layout.
-_Avoid_: third-party tools, external tools
-
-**Ratchet**:
-A gate that fails when a metric worsens against a committed baseline — for mutation, when survivors exceed the recorded count; the baseline only ever lowers.
-_Avoid_: budget, quota
+**Comment ratchet**:
+The gate that fails when a comment appears without a reviewed row in the inventory; rows only ever get removed with the comments they justify.
+_Avoid_: allowlist file, comment ban
 
 **Docs site**:
 The public VitePress site built from `docs/` and the README tool sections, deployed when a **suite release** is published.

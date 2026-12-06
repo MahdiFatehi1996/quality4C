@@ -57,8 +57,9 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      # The dev extra carries the git-pinned upstream tools, mutator
-      # included, so the workflow installs nothing unpinned.
+      # The dev extra pins the upstream metric tools by commit (crapper,
+      # dryer, mutator; ADR 0003); the dev tooling around them (pytest,
+      # ruff, mypy) floats on its >= version floors.
       - name: Install the distribution with the dev extra
         run: pip install -e ".[dev]"
 

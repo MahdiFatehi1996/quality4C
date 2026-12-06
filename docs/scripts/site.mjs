@@ -18,6 +18,14 @@ export function siteUrl(route = '') {
   return `${SITE_HOSTNAME}${SITE_BASE}${route.replace(/^\/+/, '')}`
 }
 
+// The one version slot on every rendered page: the footer's copyright line
+// carries the version the site was built from. The VitePress config renders
+// it and the post-build check (check-build.mjs) asserts the built HTML
+// shows it there, so neither can drift from the other.
+export function footerCopyright(version) {
+  return `© Mohammad Fatehi · ${version}`
+}
+
 // `index.md` and `index.html` collapse to the directory route; clean URLs drop
 // the extension everywhere else.
 export function routeFromPath(relativePath) {

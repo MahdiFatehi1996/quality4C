@@ -72,7 +72,7 @@ test('excludedRoutes is silent for a clean build', (t) => {
   assert.deepEqual(excludedRoutes(distDir), [])
 })
 
-test('versionProblems requires the built version on every tool page', (t) => {
+test('versionProblems requires the built version in the footer copyright', (t) => {
   const distDir = makeDist({
     'tools/crap4C.html': '<footer>© Mohammad Fatehi · v0.1.0</footer>',
     'tools/dry4C.html': '<footer>© Mohammad Fatehi · v0.1.0</footer>',
@@ -81,16 +81,31 @@ test('versionProblems requires the built version on every tool page', (t) => {
   t.after(() => rmSync(distDir, { recursive: true, force: true }))
 
   assert.deepEqual(versionProblems({ distDir, version: 'v0.1.0' }), [
-    'tools/mutate4C.html: version "v0.1.0" is not displayed',
+    'tools/mutate4C.html: version "v0.1.0" is not shown in the footer copyright',
   ])
   assert.deepEqual(versionProblems({ distDir, version: 'dev' }), [
-    'tools/crap4C.html: version "dev" is not displayed',
-    'tools/dry4C.html: version "dev" is not displayed',
+    'tools/crap4C.html: version "dev" is not shown in the footer copyright',
+    'tools/dry4C.html: version "dev" is not shown in the footer copyright',
+  ])
+})
+
+test('versionProblems rejects a version outside its footer slot', (t) => {
+  // Substring presence anywhere would let a code sample that mentions the
+  // version pass; only the footer copyright line is the version display.
+  const distDir = makeDist({
+    'tools/crap4C.html': '<code>history shows v0.1.0 shipped</code>',
+  })
+  t.after(() => rmSync(distDir, { recursive: true, force: true }))
+
+  assert.deepEqual(versionProblems({ distDir, version: 'v0.1.0', pages: ['tools/crap4C.html'] }), [
+    'tools/crap4C.html: version "v0.1.0" is not shown in the footer copyright',
   ])
 })
 
 test('versionProblems flags a literal undefined in the page', (t) => {
-  const distDir = makeDist({ 'tools/crap4C.html': '<p>undefined</p>v0.1.0' })
+  const distDir = makeDist({
+    'tools/crap4C.html': '<p>undefined</p><footer>© Mohammad Fatehi · v0.1.0</footer>',
+  })
   t.after(() => rmSync(distDir, { recursive: true, force: true }))
 
   assert.deepEqual(versionProblems({ distDir, version: 'v0.1.0', pages: ['tools/crap4C.html'] }), [

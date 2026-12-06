@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { TOOLS } from './tools.mjs'
+import { footerCopyright } from './site.mjs'
 import { resolveVersion } from './version.mjs'
 
 // Internal docs are repo-only: their directories must never reach the site.
@@ -40,6 +41,11 @@ export function excludedRoutes(distDir, excludedDirs = EXCLUDED_DIRS) {
     .map((parts) => parts.join('/'))
 }
 
+// The version's slot is the footer copyright line (site.mjs renders it from
+// the same helper). Checking the exact line, not any occurrence of the
+// version string, is what makes this check meaningful: a page that happens
+// to mention "v0.1.0" in a code sample is not a page that shows the
+// version.
 export function versionProblems({
   distDir,
   tools = TOOLS,
@@ -47,10 +53,11 @@ export function versionProblems({
   pages = tools.map((tool) => `tools/${tool.name}.html`),
 }) {
   const problems = []
+  const copyright = footerCopyright(version)
   for (const page of pages) {
     const html = readFileSync(join(distDir, page), 'utf8')
-    if (!html.includes(version)) {
-      problems.push(`${page}: version "${version}" is not displayed`)
+    if (!html.includes(copyright)) {
+      problems.push(`${page}: version "${version}" is not shown in the footer copyright`)
     }
     if (html.includes('undefined')) {
       problems.push(`${page}: literal "undefined" in the built page`)
@@ -84,7 +91,7 @@ function main() {
   } else {
     console.log(
       `Build check: all ${expectedPages().length} pages present, ` +
-        `no repo-only docs leaked, version ${version} displayed`,
+        `no repo-only docs leaked, footer shows version ${version}`,
     )
   }
 }

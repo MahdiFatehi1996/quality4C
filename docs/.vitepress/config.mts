@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitepress'
 import { TOOLS, toolRoute } from '../scripts/tools.mjs'
 import {
+  footerCopyright,
   REPO,
   routeFromPath,
   SITE_BASE,
@@ -65,8 +66,8 @@ export default defineConfig({
     outline: { level: [2, 3] },
     docFooter: { prev: false, next: false },
     footer: {
-      message: 'Each tool page is generated from the tool package README in the repository.',
-      copyright: `© Mohammad Fatehi · ${version}`,
+      message: 'Each tool page is generated from its section of the repository README.',
+      copyright: footerCopyright(version),
     },
   },
 })

@@ -84,11 +84,13 @@ DUP_TEST = (
 FAILING_TEST = "def test_fails() -> None:\n    assert False\n"
 
 
-def run_bash(repo: Path, script: str) -> subprocess.CompletedProcess[str]:
+def run_bash(
+    repo: Path, script: str, **environment: str
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["bash", script],
         cwd=repo,
-        env=DEV_ENV,
+        env={**DEV_ENV, **environment},
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -176,6 +178,21 @@ def test_a_duplicate_blocks_the_gate(tmp_path: Path) -> None:
     output = result.stdout + result.stderr
     assert result.returncode != 0, output
     assert "DUPLICATE" in output
+    assert "duplication gate failed" in output
+
+
+def test_a_crashed_dryer_blocks_the_gate(tmp_path: Path) -> None:
+    """A dryer that dies without a report is no pass: no evidence, no pass.
+
+    dryer exits 0 when it reports, so a nonzero exit means the duplication
+    check never ran; the gate must fail and name the cause, not let a
+    crashed tool pass silently.
+    """
+    repo = seeded_repo(tmp_path, CLEAN_MODULE, CLEAN_TEST)
+    result = run_bash(repo, "scripts/checks/quality.sh", DRYER="echo crashed >&2\nexit 1")
+    output = result.stdout + result.stderr
+    assert result.returncode != 0, output
+    assert "dryer exited 1" in output
     assert "duplication gate failed" in output
 
 

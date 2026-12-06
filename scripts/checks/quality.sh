@@ -13,55 +13,53 @@
 #
 # Gates (ADR 0003): CRAP below 10 and duplication below 0.8. crapper is run
 # with --threshold 9 because it exits 2 when the worst CRAP score is higher
-# than the threshold. dryer has no failing exit code, so the gate fails when
-# its output reports any duplicate candidate — it only reports pairs at or
-# above the threshold.
+# than the threshold. dryer has no failing exit code — it exits 0 whenever
+# it reports — so the gate fails when its output reports any duplicate
+# candidate (it only reports pairs at or above the threshold), and also
+# when dryer exits nonzero: a dryer that died without a report checked
+# nothing, and no evidence is no pass.
+#
+# The DRYER environment variable replaces the pinned dryer with a stub
+# command for the script's own behavior tests, the way MUTATOR does for the
+# mutation scripts.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || { echo "[quality] cannot enter repo root: $ROOT" >&2; exit 1; }
 . "$ROOT/scripts/hooks/env.sh"
+. "$ROOT/scripts/checks/common.sh"
 
 CRAP_BELOW=10
 CRAP_THRESHOLD=$((CRAP_BELOW - 1))
 DUP_BELOW=0.8
 MIN_LINES=8
 MIN_NODES=100
-LCOV="target/coverage/python/lcov.info"
 
-if [ -z "$PYTHON" ]; then
-    echo "[quality] no Python found; run 'pip install -e \".[dev]\"' in the repo root" >&2
-    exit 1
-fi
-for module in coverage crapper dryer; do
-    if ! "$PYTHON" -c "import $module" >/dev/null 2>&1; then
-        echo "[quality] '$module' is missing; run 'pip install -e \".[dev]\"' in the repo root" >&2
-        exit 1
-    fi
-done
+require_modules quality coverage crapper dryer
 
-echo "[quality] 1/3 test suite under coverage"
-if ! "$PYTHON" -m coverage run --source=src -m pytest -m "not gate"; then
-    echo "[quality] the test suite failed; the quality gate did not run" >&2
-    exit 1
-fi
+run_coverage_phases quality "the quality gate did not run" -m "not gate"
 
-echo "[quality] 2/3 LCOV report ($LCOV)"
-if ! "$PYTHON" -m coverage lcov -o "$LCOV" >/dev/null; then
-    echo "[quality] coverage could not write $LCOV" >&2
-    exit 1
-fi
-
-echo "[quality] 3/3 CRAP below $CRAP_BELOW (crapper --threshold $CRAP_THRESHOLD)"
+echo "[quality] CRAP below $CRAP_BELOW (crapper --threshold $CRAP_THRESHOLD)"
 if ! "$PYTHON" -m crapper --use-existing-coverage --threshold "$CRAP_THRESHOLD" --root . src; then
     echo "[quality] CRAP gate failed; split or cover the functions above until CRAP is below $CRAP_BELOW" >&2
     exit 1
 fi
 
 echo "[quality] duplication below $DUP_BELOW (dryer)"
-DUP_REPORT="$("$PYTHON" -m dryer --threshold "$DUP_BELOW" --min-lines "$MIN_LINES" \
-    --min-nodes "$MIN_NODES" src 2>&1)"
+DUP_ARGS=(--threshold "$DUP_BELOW" --min-lines "$MIN_LINES" --min-nodes "$MIN_NODES" src)
+if [ -n "${DRYER:-}" ]; then
+    # Test seam: run the stub instead of the pinned dryer, with the same
+    # arguments dryer would receive.
+    DUP_REPORT="$(bash -c "$DRYER" dryer "${DUP_ARGS[@]}" 2>&1)"
+else
+    DUP_REPORT="$("$PYTHON" -m dryer "${DUP_ARGS[@]}" 2>&1)"
+fi
+DUP_STATUS=$?
 printf '%s\n' "$DUP_REPORT"
+if [ "$DUP_STATUS" -ne 0 ]; then
+    echo "[quality] duplication gate failed: dryer exited $DUP_STATUS instead of reporting; no report, no pass" >&2
+    exit 1
+fi
 if printf '%s' "$DUP_REPORT" | grep -q "DUPLICATE"; then
     echo "[quality] duplication gate failed: dryer found the pairs above at or above $DUP_BELOW; deduplicate them" >&2
     exit 1

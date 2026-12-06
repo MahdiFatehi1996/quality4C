@@ -220,7 +220,9 @@ def update(root: Path, inventory: Path) -> int:
             )
             reason = ""
         lines.append("\t".join([file, key[1], category, reason]).rstrip())
-    inventory.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # LF on every platform: the repo normalizes to LF, and a CRLF
+    # working copy would churn every row against it.
+    inventory.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"comment ratchet: wrote {len(lines)} rows to {inventory}", file=sys.stderr)
     return 0
 

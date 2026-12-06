@@ -159,6 +159,8 @@ scripts/checks/comment-ratchet.py	629c7e088768	decision
 scripts/checks/comment-ratchet.py	eb092667d022	contract
 scripts/checks/comment-ratchet.py	cfd0a8a56dfb	decision
 scripts/checks/comment-ratchet.py	9c34bc052b10	decision
+scripts/checks/comment-ratchet.py	8ecb71198f71	decision
+scripts/checks/comment-ratchet.py	6fdf27aeb0bb	decision
 scripts/checks/common.sh	0dd5136a6eef	decision
 scripts/checks/common.sh	55eebf005b03	decision
 scripts/checks/common.sh	ec1e959f4cbb	decision
